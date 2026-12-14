@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { AdMobSnapshot } from '../ads/AdMobManager';
 import { GameSnapshot } from '../game/types';
+import { Capacitor } from '@capacitor/core';
 import { BannerAdSlot } from './BannerAdSlot';
 
 interface GameHudProps {
@@ -40,9 +41,12 @@ export const GameHud: React.FC<GameHudProps> = ({
   onWatchAdContinue,
   onOpenAdControls,
 }) => {
+  const isNative = Capacitor.isNativePlatform();
   const bannerTop =
+    !isNative &&
     adSnapshot.bannerActive && adSnapshot.config.banner.position === 'top';
   const bannerBottom =
+    !isNative &&
     adSnapshot.bannerActive && adSnapshot.config.banner.position === 'bottom';
 
   const replaysLeft = Math.max(0, game.maxReplaysPerLevel - game.replayCount);
@@ -139,6 +143,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             >
               <Camera className="w-4 h-4" />
             </button>
+            {!isNative && (
             <button
               type="button"
               onClick={onOpenAdControls}
@@ -147,6 +152,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300" />
               <span>Ad Controls</span>
             </button>
+            )}
           </div>
         </header>
       </div>

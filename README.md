@@ -27,3 +27,9 @@ React, Vite, TypeScript, three.js, Tailwind CSS
 ## Ads
 
 Ad unit IDs in `src/ads/AdMobManager.ts` are Google test/placeholder IDs. Put your real AdMob IDs in a local `.env.local` file and never commit them.
+
+## Android app (APK / Play Store)
+
+- Ads: edit `src/ads/realAdIds.ts` (real AdMob IDs + `USE_TEST_ADS`) and `android/app/src/main/res/values/strings.xml` (`admob_app_id`).
+- Test APK: GitHub Actions -> "Build Android APK (test)" -> download the artifact.
+- Play Store build (.aab + signed .apk): add the 3 signing secrets, then run "Build Play Store release".

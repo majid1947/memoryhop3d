@@ -65,6 +65,9 @@ export interface AdMobBridgeAdapter {
   showRewarded?: (adUnitId: string) => Promise<boolean> | boolean;
 }
 
+import { Capacitor } from '@capacitor/core';
+import { REAL_ADMOB_IDS, USE_TEST_ADS } from './realAdIds';
+
 const ADMOB_STORAGE_KEY = 'memory_hop_admob_config_v1';
 
 // Official Google AdMob Android Test Ad Unit IDs
@@ -77,17 +80,17 @@ export const GOOGLE_TEST_IDS = {
 
 export const DEFAULT_ADMOB_CONFIG: AdMobConfig = {
   enabled: true,
-  testMode: true,
+  testMode: USE_TEST_ADS,
   androidAppId: GOOGLE_TEST_IDS.androidAppId,
   banner: {
     enabled: true,
     position: 'bottom',
-    adUnitId: 'ca-app-pub-XXXXXXXXXXXXXXXX/1111111111',
+    adUnitId: REAL_ADMOB_IDS.banner,
     testAdUnitId: GOOGLE_TEST_IDS.banner,
   },
   interstitial: {
     enabled: true,
-    adUnitId: 'ca-app-pub-XXXXXXXXXXXXXXXX/2222222222',
+    adUnitId: REAL_ADMOB_IDS.interstitial,
     testAdUnitId: GOOGLE_TEST_IDS.interstitial,
     triggerOn: 'game_over',
     frequency: 3,
@@ -95,7 +98,7 @@ export const DEFAULT_ADMOB_CONFIG: AdMobConfig = {
   },
   rewarded: {
     enabled: true,
-    adUnitId: 'ca-app-pub-XXXXXXXXXXXXXXXX/3333333333',
+    adUnitId: REAL_ADMOB_IDS.rewarded,
     testAdUnitId: GOOGLE_TEST_IDS.rewarded,
     rewardLives: 1,
     maxContinuesPerRun: 2,
@@ -139,6 +142,8 @@ export class AdMobManager {
   }
 
   private loadConfig(): AdMobConfig {
+    // In the real Android app the ad settings always come from realAdIds.ts
+    if (Capacitor.isNativePlatform()) return structuredClone(DEFAULT_ADMOB_CONFIG);
     try {
       const raw = localStorage.getItem(ADMOB_STORAGE_KEY);
       if (!raw) return structuredClone(DEFAULT_ADMOB_CONFIG);

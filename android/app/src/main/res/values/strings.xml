@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Memory Hop 3D</string>
+    <string name="title_activity_main">Memory Hop 3D</string>
+    <string name="package_name">com.majid.memoryhop3d</string>
+    <string name="custom_url_scheme">com.majid.memoryhop3d</string>
+    <!-- AdMob App ID. Ye Google ka TEST app id hai. Play Store se pehle apna asli app id lagao (ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy) -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+</resources>
