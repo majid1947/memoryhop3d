@@ -2,6 +2,7 @@ import React from 'react';
 import {
   ArrowRight,
   Camera,
+  Coins,
   Heart,
   Play,
   RotateCcw,
@@ -27,6 +28,9 @@ interface GameHudProps {
   onReplaySequence: () => void;
   onWatchAdContinue: () => void;
   onOpenAdControls: () => void;
+  coins: number;
+  coinsEarned: number;
+  onOpenShop: () => void;
 }
 
 export const GameHud: React.FC<GameHudProps> = ({
@@ -40,6 +44,9 @@ export const GameHud: React.FC<GameHudProps> = ({
   onReplaySequence,
   onWatchAdContinue,
   onOpenAdControls,
+  coins,
+  coinsEarned,
+  onOpenShop,
 }) => {
   const isNative = Capacitor.isNativePlatform();
   const bannerTop =
@@ -54,7 +61,10 @@ export const GameHud: React.FC<GameHudProps> = ({
   return (
     <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between">
       {/* Top Zone: Optional Top Banner + Clean HUD Bar */}
-      <div className="flex flex-col gap-2 pt-3 px-3 sm:px-5">
+      <div
+        className="flex flex-col gap-2 pt-3 px-3 sm:px-5"
+        style={{ paddingTop: 'calc(0.75rem + var(--banner-top, 0px))' }}
+      >
         {bannerTop && (
           <BannerAdSlot
             adSnapshot={adSnapshot}
@@ -123,6 +133,16 @@ export const GameHud: React.FC<GameHudProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={onOpenShop}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-300 bg-white/8 border border-amber-400/35 flex items-center gap-1.5 cursor-pointer"
+              aria-label="Characters shop"
+              title="Characters shop"
+            >
+              <Coins className="w-3.5 h-3.5" />
+              <span className="font-mono-tabular">{coins}</span>
+            </button>
+            <button
+              type="button"
               onClick={onToggleMute}
               className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
               aria-label={muted ? 'Unmute audio' : 'Mute audio'}
@@ -187,6 +207,16 @@ export const GameHud: React.FC<GameHudProps> = ({
               <Play className="w-4 h-4 fill-current" />
               <span>Start Game</span>
             </button>
+
+            <button
+              type="button"
+              onClick={onOpenShop}
+              className="w-full py-2.5 px-5 rounded-xl bg-white/8 border border-amber-400/35 text-amber-300 font-display font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Coins className="w-4 h-4" />
+              <span>Characters</span>
+            </button>
+
           </div>
         </div>
       )}
@@ -231,6 +261,11 @@ export const GameHud: React.FC<GameHudProps> = ({
                   {game.streak}
                 </div>
               </div>
+            </div>
+
+            <div className="text-sm font-semibold text-amber-300 flex items-center justify-center gap-1.5">
+              <Coins className="w-4 h-4" />
+              <span>+{coinsEarned} coins</span>
             </div>
 
             <div className="text-xs text-slate-300 flex items-center justify-center gap-2">
@@ -306,19 +341,32 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <RotateCcw className="w-4 h-4" />
                 <span>Play Again</span>
               </button>
+
+              <button
+                type="button"
+                onClick={onOpenShop}
+                className="w-full py-2.5 px-5 rounded-xl bg-white/8 border border-amber-400/35 text-amber-300 font-display font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Coins className="w-4 h-4" />
+                <span>Characters</span>
+              </button>
+
             </div>
           </div>
         </div>
       )}
 
       {/* Bottom Zone: Discreet Status Dock + Optional Bottom Banner */}
-      <div className="flex flex-col gap-2.5 pb-3 px-3 sm:px-5">
+      <div
+        className="flex flex-col gap-2.5 pb-3 px-3 sm:px-5"
+        style={{ paddingBottom: 'calc(0.75rem + var(--banner-bottom, 0px))' }}
+      >
         {game.phase !== 'idle' &&
           game.phase !== 'level_clear' &&
           game.phase !== 'game_over' && (
           <div className="w-full max-w-xl mx-auto bg-[#0a1022]/90 border border-white/12 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 pointer-events-auto shadow-lg">
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-medium text-slate-100 truncate">
+              <div className="text-xs sm:text-sm font-medium text-slate-100 line-clamp-2">
                 {game.lastEventMessage}
               </div>
               <div className="text-[11px] text-slate-400 flex items-center gap-2 font-mono-tabular">

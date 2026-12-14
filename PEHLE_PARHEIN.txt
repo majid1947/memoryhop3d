@@ -1,0 +1,11 @@
+Is folder ki saari files apne memoryhop3d project mein usi jagah copy karein
+(same folder structure, "Replace" / "Overwrite" chunein).
+
+Phir GitHub Desktop se Commit aur Push karein, aur naya APK banayein.
+
+Files:
+  package.json, vite.config.ts, postcss.config.js, tailwind.config.js
+  src/index.css, src/App.tsx
+  src/ads/nativeAdMob.ts
+  src/components/GameHud.tsx, src/components/CharacterShop.tsx
+  src/game/MemoryHopEngine.ts, src/game/characters.ts, src/game/wallet.ts

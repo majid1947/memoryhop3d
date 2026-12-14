@@ -6,6 +6,9 @@ import { AdOverlay } from './components/AdOverlay';
 import { GameHud } from './components/GameHud';
 import { MemoryHopEngine } from './game/MemoryHopEngine';
 import { GameSnapshot } from './game/types';
+import { coinsForLevel } from './game/characters';
+import { wallet as walletStore, WalletState } from './game/wallet';
+import { CharacterShop } from './components/CharacterShop';
 
 const INITIAL_GAME_SNAPSHOT: GameSnapshot = {
   phase: 'idle',
@@ -37,6 +40,10 @@ export default function App() {
   const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
   const [adControlsOpen, setAdControlsOpen] = useState(false);
   const [contextLost, setContextLost] = useState(false);
+  const [wallet, setWallet] = useState<WalletState>(() => walletStore.getState());
+  const [shopOpen, setShopOpen] = useState(false);
+
+  useEffect(() => walletStore.subscribe(setWallet), []);
 
   useEffect(() => {
     const unsubAd = adMobManager.subscribe((snap) => {
@@ -53,7 +60,8 @@ export default function App() {
       onGameOver: () => {
         adMobManager.handleGameEvent('game_over');
       },
-      onLevelClear: () => {
+      onLevelClear: (snap) => {
+        walletStore.addCoins(coinsForLevel(snap.level));
         adMobManager.handleGameEvent('level_clear');
       },
       onContextLost: (lost) => {
@@ -72,6 +80,11 @@ export default function App() {
       engineRef.current = null;
     };
   }, []);
+
+  // Keep the 3D character in sync with the selected one
+  useEffect(() => {
+    engineRef.current?.setCharacter(wallet.selected);
+  }, [wallet.selected]);
 
   const handleToggleMute = useCallback(() => {
     const nextMuted = soundEngine.toggleMuted();
@@ -139,6 +152,17 @@ export default function App() {
         onReplaySequence={handleReplaySequence}
         onWatchAdContinue={handleWatchAdContinue}
         onOpenAdControls={() => setAdControlsOpen(true)}
+        coins={wallet.coins}
+        coinsEarned={wallet.lastEarned}
+        onOpenShop={() => setShopOpen(true)}
+      />
+
+      <CharacterShop
+        open={shopOpen}
+        wallet={wallet}
+        onClose={() => setShopOpen(false)}
+        onBuy={(id) => walletStore.buy(id)}
+        onSelect={(id) => walletStore.select(id)}
       />
 
       {/* Discreet AdMob Controls & Preview modal */}

@@ -1,3 +1,4 @@
+import { CharacterDef, getCharacter } from './characters';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -213,6 +214,11 @@ export class MemoryHopEngine {
   private playerEyeLeft!: THREE.Mesh;
   private playerEyeRight!: THREE.Mesh;
   private playerContactShadow!: THREE.Mesh;
+  private characterId = 'robot';
+  private characterGeos: THREE.BufferGeometry[] = [];
+  private characterMats: THREE.Material[] = [];
+  private playerBobBaseColor = 0xfbbf24;
+  private playerBobBaseEmissive = 0xf59e0b;
   private playerSquashY = 1;
   private playerSquashVel = 0;
   private playerTargetYaw = 0;
@@ -544,6 +550,221 @@ export class MemoryHopEngine {
     this.scene.add(this.playerRoot);
     this.playerRoot.add(this.playerVisual);
 
+    // Contact shadow grounding plane beneath player
+    const shadowPlaneGeo = new THREE.PlaneGeometry(0.95, 0.95);
+    shadowPlaneGeo.rotateX(-Math.PI / 2);
+    const shadowPlaneMat = new THREE.MeshBasicMaterial({
+      map: this.contactShadowTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.55,
+    });
+    this.playerContactShadow = new THREE.Mesh(shadowPlaneGeo, shadowPlaneMat);
+    this.playerContactShadow.position.y = 0.025;
+    this.playerRoot.add(this.playerContactShadow);
+
+    this.disposableGeometries.push(shadowPlaneGeo);
+    this.disposableMaterials.push(shadowPlaneMat);
+
+    this.buildCharacterVisual(getCharacter(this.characterId));
+  }
+
+  private buildAnimalVisual(def: CharacterDef): void {
+    const pal = def.palette;
+    if (!pal) return;
+    const geos: THREE.BufferGeometry[] = [];
+    const mats: THREE.Material[] = [];
+    const std = (color: number, rough = 0.5, metal = 0.05) => {
+      const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+      mats.push(m);
+      return m;
+    };
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
+      geos.push(geo);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      this.playerVisual.add(m);
+      return m;
+    };
+    const ball = (r: number, mat: THREE.Material, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) => {
+      const m = add(new THREE.SphereGeometry(r, 20, 16), mat, x, y, z);
+      m.scale.set(sx, sy, sz);
+      return m;
+    };
+
+    const bodyMat = std(pal.body);
+    const bellyMat = std(pal.belly);
+    const feetMat = std(pal.feet);
+    const accentMat = std(pal.accent);
+    const whiteMat = std(0xffffff, 0.25);
+    const darkMat = std(0x111827, 0.25, 0.2);
+    const pinkMat = std(0xf9a8d4, 0.5);
+    const mouthMat = std(0x7f1d1d, 0.5);
+    this.playerBobBaseColor = pal.cheek;
+    this.playerBobBaseEmissive = pal.cheek;
+    this.playerAntennaBobMat = new THREE.MeshStandardMaterial({
+      color: pal.cheek,
+      emissive: pal.cheek,
+      emissiveIntensity: 0.25,
+      roughness: 0.5,
+    });
+    mats.push(this.playerAntennaBobMat);
+
+    const smile = (y: number, z: number, r: number) => {
+      const g = new THREE.TorusGeometry(r, 0.014, 8, 20, Math.PI);
+      const m = add(g, mouthMat, 0, y, z);
+      m.rotation.z = Math.PI; // curve downward = smile
+    };
+    const cheeks = (x: number, y: number, z: number) => {
+      const l = ball(0.055, this.playerAntennaBobMat, -x, y, z, 1, 0.7, 0.5);
+      l.castShadow = false;
+      ball(0.055, this.playerAntennaBobMat, x, y, z, 1, 0.7, 0.5);
+    };
+
+    if (def.kind === 'frog') {
+      const body = ball(0.42, bodyMat, 0, 0.36, 0, 1.05, 0.82, 1.0);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      ball(0.3, bellyMat, 0, 0.28, 0.26, 1.0, 0.85, 0.55);
+      const foot = (x: number, z: number, sx: number, sz: number) => {
+        const f = ball(0.16, feetMat, x, 0.06, z, sx, 0.38, sz);
+        f.castShadow = true;
+      };
+      foot(-0.34, -0.02, 1.2, 1.7);
+      foot(0.34, -0.02, 1.2, 1.7);
+      foot(-0.17, 0.36, 0.9, 1.1);
+      foot(0.17, 0.36, 0.9, 1.1);
+      // Big bulging eyes on top
+      ball(0.15, whiteMat, -0.2, 0.72, 0.16).castShadow = true;
+      ball(0.15, whiteMat, 0.2, 0.72, 0.16).castShadow = true;
+      this.playerEyeLeft = ball(0.075, darkMat, -0.2, 0.73, 0.29);
+      this.playerEyeRight = ball(0.075, darkMat, 0.2, 0.73, 0.29);
+      smile(0.36, 0.39, 0.15);
+      cheeks(0.28, 0.4, 0.34);
+    } else {
+      // Shared round body, belly patch, feet, eyes
+      const big = def.kind === 'elephant' ? 1.06 : 1;
+      const body = ball(0.42 * big, bodyMat, 0, 0.4, 0, 1, 0.92, 0.98);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      ball(0.28, bellyMat, 0, 0.3, 0.28, 1, 0.85, 0.5);
+      const foot = (x: number) => {
+        const f = ball(0.13, feetMat, x, 0.07, 0.14, 1, 0.5, 1.3);
+        f.castShadow = true;
+      };
+      foot(-0.2);
+      foot(0.2);
+      if (def.kind === 'panda') {
+        // black eye patches sit behind the eyes
+        const pl = ball(0.1, accentMat, -0.16, 0.55, 0.31, 0.95, 1.3, 0.7);
+        pl.rotation.z = -0.3;
+        const pr = ball(0.1, accentMat, 0.16, 0.55, 0.31, 0.95, 1.3, 0.7);
+        pr.rotation.z = 0.3;
+      }
+      ball(0.085, whiteMat, -0.16, 0.56, 0.34);
+      ball(0.085, whiteMat, 0.16, 0.56, 0.34);
+      this.playerEyeLeft = ball(0.048, darkMat, -0.16, 0.56, 0.41);
+      this.playerEyeRight = ball(0.048, darkMat, 0.16, 0.56, 0.41);
+      cheeks(0.28, 0.43, 0.33);
+
+      if (def.kind === 'cat') {
+        const ear = (x: number, tilt: number) => {
+          const e = add(new THREE.ConeGeometry(0.13, 0.25, 4), bodyMat, x, 0.88, 0);
+          e.rotation.z = tilt;
+          e.castShadow = true;
+          const inner = add(new THREE.ConeGeometry(0.07, 0.16, 4), accentMat, x * 0.98, 0.87, 0.04);
+          inner.rotation.z = tilt;
+        };
+        ear(-0.22, 0.35);
+        ear(0.22, -0.35);
+        ball(0.04, accentMat, 0, 0.47, 0.385, 1.2, 0.8, 0.8);
+        smile(0.43, 0.385, 0.06);
+        for (const side of [-1, 1]) {
+          for (const dy of [-0.03, 0.03]) {
+            const w = add(new THREE.CylinderGeometry(0.005, 0.005, 0.26, 5), whiteMat, side * 0.33, 0.44 + dy, 0.33);
+            w.rotation.z = Math.PI / 2;
+            w.rotation.y = side * (0.35 + dy * 4);
+          }
+        }
+        const tail = add(new THREE.CapsuleGeometry(0.045, 0.34, 4, 8), bodyMat, 0.3, 0.42, -0.4);
+        tail.rotation.z = -0.7;
+        tail.rotation.x = -0.4;
+      } else if (def.kind === 'dog') {
+        const ear = (x: number, tilt: number) => {
+          const e = ball(0.15, accentMat, x, 0.64, 0.04, 0.5, 1.25, 0.8);
+          e.rotation.z = tilt;
+          e.castShadow = true;
+        };
+        ear(-0.39, 0.22);
+        ear(0.39, -0.22);
+        ball(0.17, bellyMat, 0, 0.42, 0.38, 1, 0.75, 0.9);
+        ball(0.055, darkMat, 0, 0.48, 0.53, 1.2, 0.8, 0.9);
+        ball(0.045, pinkMat, 0, 0.33, 0.5, 0.8, 0.5, 1.1);
+        const tail = add(new THREE.CapsuleGeometry(0.045, 0.26, 4, 8), bodyMat, 0, 0.48, -0.42);
+        tail.rotation.x = -0.9;
+      } else if (def.kind === 'elephant') {
+        const ear = (x: number) => {
+          const e = ball(0.25, bodyMat, x, 0.55, 0.02, 0.22, 1, 0.9);
+          e.castShadow = true;
+          ball(0.18, accentMat, x * 1.08, 0.55, 0.05, 0.18, 0.8, 0.7);
+        };
+        ear(-0.43);
+        ear(0.43);
+        // trunk: forward then down
+        const t1 = add(new THREE.CapsuleGeometry(0.075, 0.18, 4, 10), bodyMat, 0, 0.42, 0.5);
+        t1.rotation.x = Math.PI / 2 - 0.25;
+        const t2 = add(new THREE.CapsuleGeometry(0.065, 0.2, 4, 10), bodyMat, 0, 0.27, 0.6);
+        t2.rotation.x = -0.15;
+        // tusks
+        for (const side of [-1, 1]) {
+          const tusk = add(new THREE.ConeGeometry(0.03, 0.15, 8), whiteMat, side * 0.12, 0.36, 0.5);
+          tusk.rotation.x = Math.PI / 2 - 0.5;
+          tusk.rotation.z = side * -0.25;
+        }
+      } else if (def.kind === 'panda') {
+        ball(0.11, accentMat, -0.27, 0.82, -0.02).castShadow = true;
+        ball(0.11, accentMat, 0.27, 0.82, -0.02).castShadow = true;
+        ball(0.04, darkMat, 0, 0.47, 0.385, 1.2, 0.8, 0.8);
+        smile(0.43, 0.385, 0.07);
+        // black arms
+        for (const side of [-1, 1]) {
+          const arm = ball(0.12, accentMat, side * 0.4, 0.3, 0.1, 0.8, 1.2, 0.8);
+          arm.rotation.z = side * -0.3;
+        }
+      }
+    }
+
+    this.characterGeos.push(...geos);
+    this.characterMats.push(...mats);
+  }
+
+  /** Swap the hopping character (robot or one of the frogs). */
+  public setCharacter(id: string): void {
+    if (this.disposed) return;
+    const def = getCharacter(id);
+    this.characterId = def.id;
+    while (this.playerVisual.children.length > 0) {
+      this.playerVisual.remove(this.playerVisual.children[0]);
+    }
+    this.characterGeos.forEach((g) => g.dispose());
+    this.characterMats.forEach((m) => m.dispose());
+    this.characterGeos = [];
+    this.characterMats = [];
+    this.buildCharacterVisual(def);
+    // Little celebratory hop so the change is visible
+    this.playerSquashY = 1.24;
+    this.playerSquashVel = 0;
+  }
+
+  private buildCharacterVisual(def: CharacterDef): void {
+    if (def.kind !== 'robot' && def.palette) {
+      this.buildAnimalVisual(def);
+    } else {
+      this.buildRobotVisual();
+    }
+  }
+
+  private buildRobotVisual(): void {
     const bodyMat = new THREE.MeshPhysicalMaterial({
       color: 0xf8fafc,
       roughness: 0.22,
@@ -569,6 +790,8 @@ export class MemoryHopEngine {
       emissiveIntensity: 1.6,
       roughness: 0.2,
     });
+    this.playerBobBaseColor = 0xfbbf24;
+    this.playerBobBaseEmissive = 0xf59e0b;
     this.playerAntennaBobMat = new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
       emissive: 0xf59e0b,
@@ -654,37 +877,8 @@ export class MemoryHopEngine {
     bobMesh.position.set(0, 1.2, -0.02);
     this.playerVisual.add(stemMesh, bobMesh);
 
-    // Contact shadow grounding plane beneath player
-    const shadowPlaneGeo = new THREE.PlaneGeometry(0.95, 0.95);
-    shadowPlaneGeo.rotateX(-Math.PI / 2);
-    const shadowPlaneMat = new THREE.MeshBasicMaterial({
-      map: this.contactShadowTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.55,
-    });
-    this.playerContactShadow = new THREE.Mesh(shadowPlaneGeo, shadowPlaneMat);
-    this.playerContactShadow.position.y = 0.025;
-    this.playerRoot.add(this.playerContactShadow);
-
-    this.disposableGeometries.push(
-      footGeo,
-      bodyGeo,
-      visorGeo,
-      eyeGeo,
-      finGeo,
-      stemGeo,
-      bobGeo,
-      shadowPlaneGeo
-    );
-    this.disposableMaterials.push(
-      bodyMat,
-      visorMat,
-      accentMat,
-      eyeMat,
-      this.playerAntennaBobMat,
-      shadowPlaneMat
-    );
+    this.characterGeos.push(footGeo, bodyGeo, visorGeo, eyeGeo, finGeo, stemGeo, bobGeo);
+    this.characterMats.push(bodyMat, visorMat, accentMat, eyeMat, this.playerAntennaBobMat);
   }
 
   private setupParticlePool(): void {
@@ -1471,8 +1665,8 @@ export class MemoryHopEngine {
       this.playerEyeLeft.scale.y = 0.5;
       this.playerEyeRight.scale.y = 0.5;
     } else {
-      this.playerAntennaBobMat.color.setHex(0xfbbf24);
-      this.playerAntennaBobMat.emissive.setHex(0xf59e0b);
+      this.playerAntennaBobMat.color.setHex(this.playerBobBaseColor);
+      this.playerAntennaBobMat.emissive.setHex(this.playerBobBaseEmissive);
       const blink = Math.sin(elapsed * 1.7) > 0.96 ? 0.2 : 1.25;
       this.playerEyeLeft.scale.y = blink;
       this.playerEyeRight.scale.y = blink;
@@ -1604,6 +1798,8 @@ export class MemoryHopEngine {
       t.beaconMat.dispose();
     });
 
+    this.characterGeos.forEach((g) => g.dispose());
+    this.characterMats.forEach((m) => m.dispose());
     this.disposableGeometries.forEach((g) => g.dispose());
     this.disposableMaterials.forEach((m) => m.dispose());
     this.tileSurfaceTex.dispose();

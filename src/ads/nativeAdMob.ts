@@ -2,11 +2,20 @@ import { Capacitor } from '@capacitor/core';
 import {
   AdMob,
   AdmobConsentStatus,
+  BannerAdPluginEvents,
   BannerAdPosition,
   BannerAdSize,
   RewardAdPluginEvents,
 } from '@capacitor-community/admob';
 import { adMobManager } from './AdMobManager';
+
+// Native banner floats ABOVE the web page, so tell the HUD how much room to leave.
+let bannerPosition: 'top' | 'bottom' = 'bottom';
+function setBannerSpace(position: 'top' | 'bottom', px: number): void {
+  const root = document.documentElement.style;
+  root.setProperty('--banner-top', position === 'top' ? `${px}px` : '0px');
+  root.setProperty('--banner-bottom', position === 'bottom' ? `${px}px` : '0px');
+}
 
 /** Connects the game's ad manager to the real Google AdMob SDK (Android app only). */
 export async function initNativeAdMob(): Promise<void> {
@@ -34,10 +43,20 @@ export async function initNativeAdMob(): Promise<void> {
     return;
   }
 
+  try {
+    await AdMob.addListener(BannerAdPluginEvents.SizeChanged, (size) => {
+      setBannerSpace(bannerPosition, Math.ceil(size.height));
+    });
+  } catch (e) {
+    console.warn('Banner size listener failed', e);
+  }
+
   adMobManager.setNativeAdapter({
     name: 'capacitor-admob',
 
     showBanner: async (adUnitId, position) => {
+      bannerPosition = position === 'top' ? 'top' : 'bottom';
+      setBannerSpace(bannerPosition, 60); // safe guess until the real size arrives
       await AdMob.showBanner({
         adId: adUnitId,
         adSize: BannerAdSize.ADAPTIVE_BANNER,
@@ -51,6 +70,7 @@ export async function initNativeAdMob(): Promise<void> {
 
     hideBanner: async () => {
       await AdMob.removeBanner();
+      setBannerSpace(bannerPosition, 0);
     },
 
     showInterstitial: async (adUnitId) => {
@@ -87,6 +107,8 @@ export async function initNativeAdMob(): Promise<void> {
   // Show the first banner
   if (adMobManager.isBannerActive()) {
     try {
+      bannerPosition = cfg.banner.position === 'top' ? 'top' : 'bottom';
+      setBannerSpace(bannerPosition, 60); // safe guess until the real size arrives
       await AdMob.showBanner({
         adId: adMobManager.getActiveAdUnitId('banner'),
         adSize: BannerAdSize.ADAPTIVE_BANNER,
