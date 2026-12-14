@@ -68,6 +68,10 @@ export interface AdMobBridgeAdapter {
 import { Capacitor } from '@capacitor/core';
 import { REAL_ADMOB_IDS, USE_TEST_ADS } from './realAdIds';
 
+function cloneConfig<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 const ADMOB_STORAGE_KEY = 'memory_hop_admob_config_v1';
 
 // Official Google AdMob Android Test Ad Unit IDs
@@ -143,10 +147,10 @@ export class AdMobManager {
 
   private loadConfig(): AdMobConfig {
     // In the real Android app the ad settings always come from realAdIds.ts
-    if (Capacitor.isNativePlatform()) return structuredClone(DEFAULT_ADMOB_CONFIG);
+    if (Capacitor.isNativePlatform()) return cloneConfig(DEFAULT_ADMOB_CONFIG);
     try {
       const raw = localStorage.getItem(ADMOB_STORAGE_KEY);
-      if (!raw) return structuredClone(DEFAULT_ADMOB_CONFIG);
+      if (!raw) return cloneConfig(DEFAULT_ADMOB_CONFIG);
       const parsed = JSON.parse(raw) as Partial<AdMobConfig>;
       return {
         ...DEFAULT_ADMOB_CONFIG,
@@ -159,7 +163,7 @@ export class AdMobManager {
         rewarded: { ...DEFAULT_ADMOB_CONFIG.rewarded, ...(parsed.rewarded ?? {}) },
       };
     } catch {
-      return structuredClone(DEFAULT_ADMOB_CONFIG);
+      return cloneConfig(DEFAULT_ADMOB_CONFIG);
     }
   }
 
@@ -189,7 +193,7 @@ export class AdMobManager {
   }
 
   public getConfig(): AdMobConfig {
-    return structuredClone(this.config);
+    return cloneConfig(this.config);
   }
 
   public updateConfig(updater: (prev: AdMobConfig) => AdMobConfig): void {
@@ -212,7 +216,7 @@ export class AdMobManager {
   }
 
   public resetToDefaults(): void {
-    this.config = structuredClone(DEFAULT_ADMOB_CONFIG);
+    this.config = cloneConfig(DEFAULT_ADMOB_CONFIG);
     this.saveConfig();
     this.emit();
   }

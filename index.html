@@ -4,9 +4,37 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Memory Hop 3D</title>
-    <meta name="description" content="Interactive 3D musical memory arcade game with Three.js floating platforms, smooth jump arcs, and a modular AdMobManager control system." />
+    <style>html,body{background:#080d1a;margin:0}</style>
+    <script>
+      // Shows the real error on screen if the game cannot start (helps debugging on phones)
+      (function () {
+        function show(msg) {
+          var d = document.getElementById('boot-error');
+          if (!d) {
+            d = document.createElement('pre');
+            d.id = 'boot-error';
+            d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#080d1a;color:#ff8a8a;font:12px/1.4 monospace;white-space:pre-wrap;overflow:auto';
+            document.body.appendChild(d);
+          }
+          d.textContent += msg + '\n\n';
+        }
+        window.addEventListener('error', function (e) {
+          show('ERROR: ' + e.message + (e.filename ? '\n' + e.filename + ':' + e.lineno : ''));
+        });
+        window.addEventListener('unhandledrejection', function (e) {
+          show('PROMISE ERROR: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason));
+        });
+        setTimeout(function () {
+          var r = document.getElementById('root');
+          if (r && !r.firstChild && !document.getElementById('boot-error')) {
+            show('Game start nahi hua (root khali hai). WebView purana ho sakta hai.\nUA: ' + navigator.userAgent);
+          }
+        }, 5000);
+      })();
+    </script>
+    <meta name="description" content="Interactive 3D musical memory arcade game with Three.js floating platforms, smooth jump arcs." />
     <meta property="og:title" content="Memory Hop 3D" />
-    <meta property="og:description" content="Interactive 3D musical memory arcade game with Three.js floating platforms, smooth jump arcs, and a modular AdMobManager control system." />
+    <meta property="og:description" content="Interactive 3D musical memory arcade game with Three.js floating platforms, smooth jump arcs." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

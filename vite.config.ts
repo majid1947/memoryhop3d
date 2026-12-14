@@ -8,6 +8,11 @@ export default defineConfig(() => {
   return {
     // Relative base so the build works on GitHub Pages under /<repo-name>/
     base: './',
+    // Compile for older Android WebViews too (avoids a white screen on older phones)
+    build: {
+      target: 'chrome80',
+      cssTarget: 'chrome80',
+    },
     plugins: [
       react(),
       tailwindcss(),
