@@ -1,0 +1,360 @@
+import React from 'react';
+import {
+  ArrowRight,
+  Camera,
+  Heart,
+  Play,
+  RotateCcw,
+  SlidersHorizontal,
+  Sparkles,
+  Trophy,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { AdMobSnapshot } from '../ads/AdMobManager';
+import { GameSnapshot } from '../game/types';
+import { BannerAdSlot } from './BannerAdSlot';
+
+interface GameHudProps {
+  game: GameSnapshot;
+  adSnapshot: AdMobSnapshot;
+  muted: boolean;
+  onToggleMute: () => void;
+  onResetCamera: () => void;
+  onStartGame: () => void;
+  onNextMission: () => void;
+  onReplaySequence: () => void;
+  onWatchAdContinue: () => void;
+  onOpenAdControls: () => void;
+}
+
+export const GameHud: React.FC<GameHudProps> = ({
+  game,
+  adSnapshot,
+  muted,
+  onToggleMute,
+  onResetCamera,
+  onStartGame,
+  onNextMission,
+  onReplaySequence,
+  onWatchAdContinue,
+  onOpenAdControls,
+}) => {
+  const bannerTop =
+    adSnapshot.bannerActive && adSnapshot.config.banner.position === 'top';
+  const bannerBottom =
+    adSnapshot.bannerActive && adSnapshot.config.banner.position === 'bottom';
+
+  const replaysLeft = Math.max(0, game.maxReplaysPerLevel - game.replayCount);
+
+  return (
+    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between">
+      {/* Top Zone: Optional Top Banner + Clean HUD Bar */}
+      <div className="flex flex-col gap-2 pt-3 px-3 sm:px-5">
+        {bannerTop && (
+          <BannerAdSlot
+            adSnapshot={adSnapshot}
+            onOpenAdControls={onOpenAdControls}
+          />
+        )}
+
+        <header className="w-full max-w-5xl mx-auto bg-[#0a1022]/90 border border-white/12 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-4 pointer-events-auto shadow-lg">
+          {/* Brand */}
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="font-display text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap">
+              Memory Hop 3D
+            </span>
+          </div>
+
+          {/* Unboxed Tabular Stats */}
+          <div className="flex items-center gap-3 sm:gap-5 text-xs sm:text-sm text-slate-300">
+            <div>
+              <span className="text-slate-400 mr-1.5">Level</span>
+              <span className="font-mono-tabular font-semibold text-sky-300">
+                {game.level}
+              </span>
+            </div>
+            <span className="text-slate-600" aria-hidden="true">
+              ·
+            </span>
+            <div>
+              <span className="text-slate-400 mr-1.5">Score</span>
+              <span className="font-mono-tabular font-semibold text-white">
+                {game.score}
+              </span>
+            </div>
+            <span className="text-slate-600 hidden sm:inline" aria-hidden="true">
+              ·
+            </span>
+            <div className="hidden sm:block">
+              <span className="text-slate-400 mr-1.5">Best</span>
+              <span className="font-mono-tabular font-semibold text-amber-300">
+                {game.highScore}
+              </span>
+            </div>
+            <span className="text-slate-600" aria-hidden="true">
+              ·
+            </span>
+            <div
+              className="flex items-center gap-1"
+              aria-label={`${game.lives} of ${game.maxLives} lives remaining`}
+            >
+              {Array.from({ length: game.maxLives }).map((_, i) => {
+                const filled = i < game.lives;
+                return (
+                  <Heart
+                    key={i}
+                    className={`w-4 h-4 transition-colors ${
+                      filled
+                        ? 'text-rose-400 fill-rose-400'
+                        : 'text-slate-600'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Utility Actions */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleMute}
+              className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+              title={muted ? 'Unmute audio' : 'Mute audio'}
+            >
+              {muted ? (
+                <VolumeX className="w-4 h-4 text-slate-400" />
+              ) : (
+                <Volume2 className="w-4 h-4 text-sky-300" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={onResetCamera}
+              className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Reset camera view"
+              title="Reset camera view"
+            >
+              <Camera className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onOpenAdControls}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 bg-white/8 hover:bg-white/14 border border-white/10 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300" />
+              <span>Ad Controls</span>
+            </button>
+          </div>
+        </header>
+      </div>
+
+      {/* Center Overlay: Only visible on Idle or Game Over */}
+      {game.phase === 'idle' && (
+        <div className="flex items-center justify-center px-4 pointer-events-none">
+          <div className="w-full max-w-md bg-[#0a1022]/94 border border-white/15 rounded-2xl p-7 text-center space-y-5 pointer-events-auto shadow-2xl">
+            <div className="space-y-2">
+              <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white text-balance">
+                Memory Hop 3D
+              </h1>
+              <p className="text-sm text-slate-300 leading-relaxed">
+                Watch the glowing platforms light up with musical notes, then hop
+                across them in the exact same order.
+              </p>
+            </div>
+
+            <div className="text-xs text-slate-400 flex flex-wrap items-center justify-center gap-2">
+              <span>Click or tap tiles</span>
+              <span aria-hidden="true">·</span>
+              <span>WASD / Arrows + Space</span>
+              <span aria-hidden="true">·</span>
+              <span>Drag to orbit camera</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onStartGame}
+              className="w-full py-3 px-6 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-display font-bold text-base transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>Start Game</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {game.phase === 'level_clear' && (
+        <div className="flex items-center justify-center px-4 pointer-events-none">
+          <div
+            className="w-full max-w-md bg-[#0a1022]/95 border border-white/15 rounded-2xl p-7 text-center space-y-5 pointer-events-auto shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mission Complete"
+          >
+            <div className="space-y-2">
+              <div className="mx-auto w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-emerald-300">
+                <Trophy className="w-5 h-5" />
+              </div>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">
+                Mission Complete!
+              </h2>
+              <p className="text-sm text-slate-300">
+                Level {game.level} cleared · {game.sequenceLength}/
+                {game.sequenceLength} hops
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 py-3 border-y border-white/10">
+              <div>
+                <div className="text-xs text-slate-400">Score</div>
+                <div className="mt-0.5 text-lg font-bold font-mono-tabular text-white">
+                  {game.score}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-400">Level Bonus</div>
+                <div className="mt-0.5 text-lg font-bold font-mono-tabular text-emerald-300">
+                  +{game.lastLevelBonus}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-400">Streak</div>
+                <div className="mt-0.5 text-lg font-bold font-mono-tabular text-amber-300">
+                  {game.streak}
+                </div>
+              </div>
+            </div>
+
+            <div className="text-xs text-slate-300 flex items-center justify-center gap-2">
+              <span>
+                Lives: {game.lives}/{game.maxLives}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Next: Level {game.level + 1} ({game.nextGridSize}×
+                {game.nextGridSize} grid)
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onNextMission}
+              className="w-full py-3 px-6 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-display font-bold text-base transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>Next Mission</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {game.phase === 'game_over' && (
+        <div className="flex items-center justify-center px-4 pointer-events-none">
+          <div className="w-full max-w-md bg-[#0a1022]/95 border border-white/15 rounded-2xl p-7 text-center space-y-5 pointer-events-auto shadow-2xl">
+            <div className="space-y-1.5">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">
+                Game Over
+              </h2>
+              <p className="text-sm text-slate-300">
+                Reached Level {game.level} on a {game.gridSize}×{game.gridSize} arena
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 py-3 border-y border-white/10">
+              <div>
+                <div className="text-xs text-slate-400">Final Score</div>
+                <div className="mt-0.5 text-2xl font-bold font-mono-tabular text-white">
+                  {game.score}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-400">Best Score</div>
+                <div className="mt-0.5 text-2xl font-bold font-mono-tabular text-amber-300">
+                  {game.highScore}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              {adSnapshot.canOfferRewardedContinue && (
+                <button
+                  type="button"
+                  onClick={onWatchAdContinue}
+                  className="w-full py-3 px-5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-display font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>
+                    Watch Ad for +{adSnapshot.config.rewarded.rewardLives} Life &
+                    Continue
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onStartGame}
+                className="w-full py-3 px-5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-display font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Play Again</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom Zone: Discreet Status Dock + Optional Bottom Banner */}
+      <div className="flex flex-col gap-2.5 pb-3 px-3 sm:px-5">
+        {game.phase !== 'idle' &&
+          game.phase !== 'level_clear' &&
+          game.phase !== 'game_over' && (
+          <div className="w-full max-w-xl mx-auto bg-[#0a1022]/90 border border-white/12 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 pointer-events-auto shadow-lg">
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-medium text-slate-100 truncate">
+                {game.lastEventMessage}
+              </div>
+              <div className="text-[11px] text-slate-400 flex items-center gap-2 font-mono-tabular">
+                <span>
+                  Hops: {game.progressIndex}/{game.sequenceLength}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Grid: {game.gridSize}×{game.gridSize}
+                </span>
+                {game.streak > 1 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-amber-300">Streak {game.streak}</span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={game.phase !== 'playing' || replaysLeft <= 0}
+              onClick={onReplaySequence}
+              className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                game.phase === 'playing' && replaysLeft > 0
+                  ? 'bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/35 cursor-pointer'
+                  : 'bg-white/5 text-slate-500 border border-white/8 cursor-not-allowed'
+              }`}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Watch Again ({replaysLeft})</span>
+            </button>
+          </div>
+        )}
+
+        {bannerBottom && (
+          <BannerAdSlot
+            adSnapshot={adSnapshot}
+            onOpenAdControls={onOpenAdControls}
+          />
+        )}
+      </div>
+    </div>
+  );
+};

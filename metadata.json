@@ -1,0 +1,6 @@
+{
+  "name": "Memory Hop 3D",
+  "description": "Interactive 3D musical memory arcade game with Three.js floating platforms, smooth jump arcs, and a modular AdMobManager control system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
