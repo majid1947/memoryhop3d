@@ -26,6 +26,102 @@ const TILE_PALETTE = [
   0xf43f5e, // Crimson
 ];
 
+
+// ---------------------------------------------------------------------
+// Har mission par naya look: background (sky), fog, stars, rings, pillars
+// aur tiles ke colors. Level 1 = original look, phir har level par agla theme.
+// ---------------------------------------------------------------------
+type SkyUniforms = Record<
+  'uTopColor' | 'uMidColor' | 'uHorizonColor' | 'uBottomColor',
+  { value: THREE.Color }
+>;
+
+interface LevelTheme {
+  name: string;
+  fog: number;
+  sky: [number, number, number, number]; // top, mid, horizon, bottom
+  star: number;
+  rings: [number, number, number];
+  pillarHue: number; // 0..1
+  tiles: number[];
+}
+
+const LEVEL_THEMES: LevelTheme[] = [
+  {
+    name: 'Neon Night',
+    fog: 0x0b122b,
+    sky: [0x070b1a, 0x161c42, 0x1b3b6f, 0x090d1f],
+    star: 0xe0f2fe,
+    rings: [0x38bdf8, 0xa78bfa, 0x22d3ee],
+    pillarHue: 0.54,
+    tiles: TILE_PALETTE,
+  },
+  {
+    name: 'Sunset Candy',
+    fog: 0x2a0f2e,
+    sky: [0x1a0824, 0x5a1a5e, 0xe0527f, 0x1f0b24],
+    star: 0xffe4f1,
+    rings: [0xfb7185, 0xfbbf24, 0xf472b6],
+    pillarHue: 0.88,
+    tiles: [0xfb7185, 0xfbbf24, 0xf472b6, 0xfb923c, 0xe879f9, 0xfde047, 0xf43f5e, 0xfda4af],
+  },
+  {
+    name: 'Emerald Forest',
+    fog: 0x04160f,
+    sky: [0x03100b, 0x0b3a2a, 0x1f8a5b, 0x04120c],
+    star: 0xd9f99d,
+    rings: [0x34d399, 0xa3e635, 0x2dd4bf],
+    pillarHue: 0.38,
+    tiles: [0x34d399, 0xa3e635, 0x2dd4bf, 0x4ade80, 0xfde047, 0x22d3ee, 0x86efac, 0xbef264],
+  },
+  {
+    name: 'Lava Core',
+    fog: 0x1a0705,
+    sky: [0x120403, 0x4a120a, 0xc2410c, 0x140504],
+    star: 0xfed7aa,
+    rings: [0xf97316, 0xef4444, 0xfbbf24],
+    pillarHue: 0.02,
+    tiles: [0xef4444, 0xf97316, 0xfbbf24, 0xf43f5e, 0xfb923c, 0xfacc15, 0xdc2626, 0xfda4af],
+  },
+  {
+    name: 'Arctic Ice',
+    fog: 0x07182a,
+    sky: [0x061a2e, 0x0f4c75, 0x7dd3fc, 0x08192b],
+    star: 0xffffff,
+    rings: [0x7dd3fc, 0xc4b5fd, 0xa5f3fc],
+    pillarHue: 0.57,
+    tiles: [0x7dd3fc, 0xa5f3fc, 0xc4b5fd, 0x93c5fd, 0xf0abfc, 0x67e8f9, 0xbae6fd, 0xddd6fe],
+  },
+  {
+    name: 'Royal Galaxy',
+    fog: 0x12062b,
+    sky: [0x0d0422, 0x3b0f80, 0x7c3aed, 0x0e0524],
+    star: 0xf5d0fe,
+    rings: [0xa78bfa, 0xe879f9, 0xfbbf24],
+    pillarHue: 0.75,
+    tiles: [0xa78bfa, 0xe879f9, 0xc084fc, 0xfbbf24, 0x818cf8, 0xf472b6, 0xd946ef, 0xfde047],
+  },
+  {
+    name: 'Golden Desert',
+    fog: 0x241a06,
+    sky: [0x1c1405, 0x5c3d0c, 0xd9a21b, 0x1a1204],
+    star: 0xfef3c7,
+    rings: [0xfbbf24, 0xf97316, 0x2dd4bf],
+    pillarHue: 0.11,
+    tiles: [0xfbbf24, 0xf59e0b, 0x2dd4bf, 0xfb923c, 0x38bdf8, 0xfde047, 0x14b8a6, 0xf97316],
+  },
+  {
+    name: 'Ocean Deep',
+    fog: 0x03121f,
+    sky: [0x020b14, 0x053a5c, 0x0e8aa8, 0x030f1a],
+    star: 0xcffafe,
+    rings: [0x22d3ee, 0x38bdf8, 0xfb7185],
+    pillarHue: 0.5,
+    tiles: [0x22d3ee, 0x2dd4bf, 0x38bdf8, 0xfb7185, 0x60a5fa, 0xfdba74, 0x5eead4, 0xf472b6],
+  },
+];
+
+
 const _vec3A = new THREE.Vector3();
 const _vec3B = new THREE.Vector3();
 const _vec2 = new THREE.Vector2();
@@ -83,6 +179,17 @@ function detectSoftwareGl(): boolean {
     return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
   } catch {
     return true;
+  }
+}
+
+function detectLowEnd(): boolean {
+  try {
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    const mem = nav.deviceMemory;
+    const cores = nav.hardwareConcurrency;
+    return (typeof mem === 'number' && mem <= 2) || (typeof cores === 'number' && cores <= 4);
+  } catch {
+    return false;
   }
 }
 
@@ -196,6 +303,22 @@ export class MemoryHopEngine {
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
   private isSoftwareGl: boolean;
+  private lowEnd: boolean;
+
+  // Level theme (colors that change every mission)
+  private theme: LevelTheme = LEVEL_THEMES[0];
+  private themeIndex = 0;
+  private themeBlend = 0;
+  private skyUniforms!: SkyUniforms;
+  private starMat!: THREE.PointsMaterial;
+  private ringMats: THREE.MeshBasicMaterial[] = [];
+  private fogTarget = new THREE.Color();
+  private skyTargets = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
+  private starTarget = new THREE.Color();
+  private ringTargets = [new THREE.Color(), new THREE.Color(), new THREE.Color()];
+  private tileTargets: THREE.Color[] = [];
+  private pillarHue = 0.54;
+  private pillarHueTarget = 0.54;
   private clock = new THREE.Clock();
   private frameId = 0;
   private disposed = false;
@@ -287,6 +410,7 @@ export class MemoryHopEngine {
     this.container = container;
     this.hooks = hooks;
     this.isSoftwareGl = detectSoftwareGl();
+    this.lowEnd = this.isSoftwareGl || detectLowEnd();
 
     try {
       const saved = Number(localStorage.getItem(HIGH_SCORE_STORAGE_KEY) || '0');
@@ -299,17 +423,15 @@ export class MemoryHopEngine {
     const height = Math.max(container.clientHeight, 320);
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      antialias: !this.lowEnd,
       powerPreference: 'high-performance',
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
-    this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2)
-    );
+    this.renderer.setPixelRatio(this.getPixelRatio());
     this.renderer.setSize(width, height);
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.shadowMap.enabled = !this.lowEnd;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
@@ -326,14 +448,21 @@ export class MemoryHopEngine {
     this.camera.position.set(0, 8.6, 10.6);
 
     // Studio environment reflections
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envMapTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environment = this.envMapTexture;
-    pmrem.dispose();
+    // (kamzor / purane phones par skip ya fail ho to game phir bhi chalti hai)
+    if (!this.lowEnd) {
+      try {
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        this.envMapTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        this.scene.environment = this.envMapTexture;
+        pmrem.dispose();
+      } catch {
+        this.envMapTexture = null;
+      }
+    }
 
     // Controls
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = !this.isSoftwareGl;
+    this.controls.enableDamping = !this.lowEnd;
     this.controls.dampingFactor = 0.06;
     this.controls.enablePan = false;
     this.controls.minDistance = 7;
@@ -379,7 +508,7 @@ export class MemoryHopEngine {
     // Warm key directional light
     const keyLight = new THREE.DirectionalLight(0xfff1e0, 1.9);
     keyLight.position.set(7, 14, 8);
-    keyLight.castShadow = !this.isSoftwareGl;
+    keyLight.castShadow = !this.lowEnd;
     keyLight.shadow.mapSize.width = 1024;
     keyLight.shadow.mapSize.height = 1024;
     keyLight.shadow.camera.near = 1;
@@ -438,13 +567,14 @@ export class MemoryHopEngine {
         }
       `,
     });
+    this.skyUniforms = skyMat.uniforms as unknown as SkyUniforms;
     const skyMesh = new THREE.Mesh(skyGeo, skyMat);
     this.scene.add(skyMesh);
     this.disposableGeometries.push(skyGeo);
     this.disposableMaterials.push(skyMat);
 
     // Starfield points
-    const starCount = 260;
+    const starCount = this.lowEnd ? 120 : 260;
     const starPositions = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
       const theta = Math.random() * Math.PI * 2;
@@ -463,6 +593,7 @@ export class MemoryHopEngine {
       opacity: 0.78,
       depthWrite: false,
     });
+    this.starMat = starMat;
     this.starPoints = new THREE.Points(starGeo, starMat);
     this.scene.add(this.starPoints);
     this.disposableGeometries.push(starGeo);
@@ -486,6 +617,7 @@ export class MemoryHopEngine {
       ring.position.y = cfg.y;
       this.scene.add(ring);
       this.envRings.push(ring);
+      this.ringMats.push(mat);
       this.disposableGeometries.push(geo);
       this.disposableMaterials.push(mat);
     });
@@ -1011,7 +1143,8 @@ export class MemoryHopEngine {
         const index = r * size + c;
         const x = c * spacing - offset;
         const z = r * spacing - offset;
-        const baseColor = new THREE.Color(TILE_PALETTE[index % TILE_PALETTE.length]);
+        const palette = this.theme.tiles;
+        const baseColor = new THREE.Color(palette[index % palette.length]);
 
         const group = new THREE.Group();
         group.position.set(x, 0, z);
@@ -1107,6 +1240,65 @@ export class MemoryHopEngine {
     this.sequenceTimers = [];
   }
 
+  // ---- Mission theme (background + tile colors) ----
+  private applyTheme(level: number, instant = false): void {
+    const idx = (level - 1) % LEVEL_THEMES.length;
+    if (idx === this.themeIndex && !instant) return;
+    this.themeIndex = idx;
+    this.theme = LEVEL_THEMES[idx];
+    const th = this.theme;
+
+    this.fogTarget.set(th.fog);
+    th.sky.forEach((hex, i) => this.skyTargets[i].set(hex));
+    this.starTarget.set(th.star);
+    th.rings.forEach((hex, i) => this.ringTargets[i].set(hex));
+    this.tileTargets = th.tiles.map((hex) => new THREE.Color(hex));
+    this.pillarHueTarget = th.pillarHue;
+
+    if (instant) {
+      this.themeBlend = 0.0001; // ek frame mein snap
+    } else {
+      this.themeBlend = 1.8; // ~2 second smooth transition
+    }
+  }
+
+  private updateThemeBlend(dt: number): void {
+    if (this.themeBlend <= 0) return;
+    this.themeBlend -= dt;
+    const done = this.themeBlend <= 0;
+    const k = done ? 1 : 1 - Math.exp(-4.5 * dt);
+
+    (this.scene.background as THREE.Color).lerp(this.fogTarget, k);
+    (this.scene.fog as THREE.FogExp2).color.lerp(this.fogTarget, k);
+
+    const u = this.skyUniforms;
+    u.uTopColor.value.lerp(this.skyTargets[0], k);
+    u.uMidColor.value.lerp(this.skyTargets[1], k);
+    u.uHorizonColor.value.lerp(this.skyTargets[2], k);
+    u.uBottomColor.value.lerp(this.skyTargets[3], k);
+
+    this.starMat.color.lerp(this.starTarget, k);
+    this.ringMats.forEach((m, i) => m.color.lerp(this.ringTargets[i], k));
+
+    this.pillarHue += (this.pillarHueTarget - this.pillarHue) * k;
+    const pillars = this.envPillarsMesh;
+    for (let i = 0; i < pillars.count; i++) {
+      _colorA.setHSL((this.pillarHue + (i % 6) * 0.045) % 1, 0.65, 0.34);
+      pillars.setColorAt(i, _colorA);
+    }
+    if (pillars.instanceColor) pillars.instanceColor.needsUpdate = true;
+
+    const palette = this.tileTargets;
+    for (const t of this.tiles) {
+      t.baseColor.lerp(palette[t.index % palette.length], k);
+      t.padMat.color.copy(t.baseColor);
+      t.padMat.emissive.copy(t.baseColor);
+      t.beaconMat.color.copy(t.baseColor);
+      t.deckMat.emissive.copy(t.baseColor).multiplyScalar(0.18);
+    }
+  }
+
+
   public startNewGame(): void {
     soundEngine.unlock();
     this.clearSequenceTimers();
@@ -1177,6 +1369,7 @@ export class MemoryHopEngine {
 
   private startLevelSequence(generateNew: boolean): void {
     this.clearSequenceTimers();
+    if (generateNew) this.applyTheme(this.level);
     const targetGrid = this.level >= 5 ? 4 : 3;
     if (targetGrid !== this.gridSize) {
       this.rebuildGrid(targetGrid);
@@ -1507,10 +1700,13 @@ export class MemoryHopEngine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2)
-    );
+    this.renderer.setPixelRatio(this.getPixelRatio());
   };
+
+  private getPixelRatio(): number {
+    if (this.isSoftwareGl || this.lowEnd) return 1;
+    return Math.min(window.devicePixelRatio, 1.75);
+  }
 
   private afterDraw(cb: () => void): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
@@ -1551,6 +1747,8 @@ export class MemoryHopEngine {
   };
 
   private updateScene(dt: number, elapsed: number): void {
+    this.updateThemeBlend(dt);
+
     // 1. Ambient rings & stars
     this.starPoints.rotation.y = elapsed * 0.012;
     this.envRings.forEach((ring, i) => {

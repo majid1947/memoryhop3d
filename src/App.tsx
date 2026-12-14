@@ -29,6 +29,14 @@ const INITIAL_GAME_SNAPSHOT: GameSnapshot = {
   nextGridSize: 3,
 };
 
+// Loading screen (index.html mein #boot-loader) ko fade-out karke hata deta hai
+function hideBootLoader(): void {
+  const el = document.getElementById('boot-loader');
+  if (!el) return;
+  el.classList.add('done');
+  window.setTimeout(() => el.remove(), 500);
+}
+
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<MemoryHopEngine | null>(null);
@@ -40,6 +48,7 @@ export default function App() {
   const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
   const [adControlsOpen, setAdControlsOpen] = useState(false);
   const [contextLost, setContextLost] = useState(false);
+  const [gpuError, setGpuError] = useState(false);
   const [wallet, setWallet] = useState<WalletState>(() => walletStore.getState());
   const [shopOpen, setShopOpen] = useState(false);
 
@@ -56,27 +65,52 @@ export default function App() {
     const mount = canvasMountRef.current;
     if (!mount) return;
 
-    const engine = new MemoryHopEngine(mount, {
-      onGameOver: () => {
-        adMobManager.handleGameEvent('game_over');
-      },
-      onLevelClear: (snap) => {
-        walletStore.addCoins(coinsForLevel(snap.level));
-        adMobManager.handleGameEvent('level_clear');
-      },
-      onContextLost: (lost) => {
-        setContextLost(lost);
-      },
-    });
+    let cancelled = false;
+    let engine: MemoryHopEngine | null = null;
+    let unsubGame: () => void = () => {};
+    let hideTimer = 0;
 
-    engineRef.current = engine;
-    const unsubGame = engine.subscribe((snap) => {
-      setGame(snap);
-    });
+    // Thora ruk kar engine banate hain taake loading screen pehle screen par aa jaye
+    const startTimer = window.setTimeout(() => {
+      if (cancelled) return;
+      try {
+        engine = new MemoryHopEngine(mount, {
+          onGameOver: () => {
+            adMobManager.handleGameEvent('game_over');
+          },
+          onLevelClear: (snap) => {
+            walletStore.addCoins(coinsForLevel(snap.level));
+            adMobManager.handleGameEvent('level_clear');
+          },
+          onContextLost: (lost) => {
+            setContextLost(lost);
+          },
+        });
+      } catch (err) {
+        console.error('3D engine failed to start', err);
+        setGpuError(true);
+        hideBootLoader();
+        return;
+      }
+
+      engineRef.current = engine;
+      // Engine der se bana hai, is liye selected character yahan lagate hain
+      engine.setCharacter(walletStore.getState().selected);
+      unsubGame = engine.subscribe((snap) => {
+        setGame(snap);
+      });
+
+      // Game name kam az kam ~1.4 second screen par rahe
+      const wait = Math.max(300, 1400 - performance.now());
+      hideTimer = window.setTimeout(hideBootLoader, wait);
+    }, 60);
 
     return () => {
+      cancelled = true;
+      window.clearTimeout(startTimer);
+      window.clearTimeout(hideTimer);
       unsubGame();
-      engine.dispose();
+      engine?.dispose();
       engineRef.current = null;
     };
   }, []);
@@ -125,6 +159,26 @@ export default function App() {
         className="absolute inset-0 w-full h-full"
         aria-label="Memory Hop 3D interactive arena"
       />
+
+      {gpuError && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#080d1a] p-6 text-center">
+          <div className="max-w-sm space-y-3 bg-[#0d152d] border border-white/15 rounded-2xl p-6">
+            <h2 className="font-display text-lg font-semibold text-white">
+              3D graphics not supported
+            </h2>
+            <p className="text-sm text-slate-300">
+              This phone or its WebView cannot run WebGL 2. Please update
+              &quot;Android System WebView&quot; and Google Chrome from the Play
+              Store, then open the game again.
+            </p>
+            <p className="text-sm text-slate-400">
+              Is phone mein 3D graphics (WebGL 2) support nahi ho rahi. Play
+              Store se &quot;Android System WebView&quot; aur Chrome update
+              karein, phir game dobara kholein.
+            </p>
+          </div>
+        </div>
+      )}
 
       {contextLost && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#080d1a]/95 p-6 text-center">

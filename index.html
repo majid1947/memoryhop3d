@@ -39,12 +39,50 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Fonts non-blocking: screen font ka intezar nahi karti (pehle kali screen ki wajah thi) -->
     <link
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Oxanium:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <style>
+      #boot-loader{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;
+        background:radial-gradient(ellipse at 50% 35%,#1b2a5c 0%,#0b1230 55%,#060a17 100%);
+        font-family:'Oxanium',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#f1f5f9;
+        transition:opacity .45s ease;padding:24px;text-align:center}
+      #boot-loader.done{opacity:0;pointer-events:none}
+      #boot-loader .bl-tiles{display:grid;grid-template-columns:repeat(3,28px);gap:8px;margin-bottom:28px}
+      #boot-loader .bl-tiles i{display:block;width:28px;height:28px;border-radius:7px;opacity:.35;animation:bl-glow 1.8s ease-in-out infinite}
+      #boot-loader .bl-tiles i:nth-child(1){background:#22d3ee;animation-delay:0s}
+      #boot-loader .bl-tiles i:nth-child(2){background:#a78bfa;animation-delay:.2s}
+      #boot-loader .bl-tiles i:nth-child(3){background:#f472b6;animation-delay:.4s}
+      #boot-loader .bl-tiles i:nth-child(4){background:#38bdf8;animation-delay:1.4s}
+      #boot-loader .bl-tiles i:nth-child(5){background:#fbbf24;animation-delay:1.2s}
+      #boot-loader .bl-tiles i:nth-child(6){background:#34d399;animation-delay:1s}
+      #boot-loader .bl-tiles i:nth-child(7){background:#fb7185;animation-delay:.8s}
+      #boot-loader .bl-tiles i:nth-child(8){background:#60a5fa;animation-delay:.6s}
+      #boot-loader .bl-tiles i:nth-child(9){background:#e879f9;animation-delay:.9s}
+      @keyframes bl-glow{0%,100%{opacity:.3;transform:scale(.9)}50%{opacity:1;transform:scale(1.06);box-shadow:0 0 18px currentColor}}
+      #boot-loader h1{margin:0;font-size:38px;font-weight:700;letter-spacing:.02em}
+      #boot-loader h1 span{color:#38bdf8}
+      #boot-loader p{margin:8px 0 0;font-size:14px;color:#94a3b8}
+      #boot-loader .bl-bar{width:min(260px,70vw);height:6px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:30px;overflow:hidden}
+      #boot-loader .bl-bar b{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#22d3ee,#a78bfa,#f472b6);
+        animation:bl-fill 2.4s cubic-bezier(.15,.7,.3,1) forwards}
+      #boot-loader.done .bl-bar b{width:100%;animation:none;transition:width .25s}
+      @keyframes bl-fill{from{width:4%}to{width:92%}}
+      #boot-loader small{margin-top:12px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#64748b}
+    </style>
   </head>
   <body class="bg-[#080d1a] text-slate-100 antialiased overflow-hidden select-none">
+    <div id="boot-loader">
+      <div class="bl-tiles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h1>Memory <span>Hop</span> 3D</h1>
+      <p>Watch the tiles. Hop in order.</p>
+      <div class="bl-bar"><b></b></div>
+      <small>Loading...</small>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
