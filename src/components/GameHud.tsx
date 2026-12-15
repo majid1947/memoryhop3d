@@ -4,6 +4,7 @@ import {
   Camera,
   Coins,
   Heart,
+  Palette,
   Play,
   RotateCcw,
   SlidersHorizontal,
@@ -31,6 +32,8 @@ interface GameHudProps {
   coins: number;
   coinsEarned: number;
   onOpenShop: () => void;
+  onOpenThemes: () => void;
+  themeAlert: boolean;
 }
 
 export const GameHud: React.FC<GameHudProps> = ({
@@ -47,6 +50,8 @@ export const GameHud: React.FC<GameHudProps> = ({
   coins,
   coinsEarned,
   onOpenShop,
+  onOpenThemes,
+  themeAlert,
 }) => {
   const isNative = Capacitor.isNativePlatform();
   const bannerTop =
@@ -140,6 +145,18 @@ export const GameHud: React.FC<GameHudProps> = ({
             >
               <Coins className="w-3.5 h-3.5" />
               <span className="font-mono-tabular">{coins}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenThemes}
+              className="relative p-2 rounded-lg text-sky-300 bg-white/8 border border-sky-400/35 cursor-pointer"
+              aria-label="Themes"
+              title="Themes"
+            >
+              <Palette className="w-4 h-4" />
+              {themeAlert && (
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 border border-[#0a1022]" />
+              )}
             </button>
             <button
               type="button"

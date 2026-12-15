@@ -9,6 +9,8 @@ import { GameSnapshot } from './game/types';
 import { coinsForLevel } from './game/characters';
 import { wallet as walletStore, WalletState } from './game/wallet';
 import { CharacterShop } from './components/CharacterShop';
+import { ThemeShop } from './components/ThemeShop';
+import { WORLD_THEMES } from './game/worldThemes';
 
 const INITIAL_GAME_SNAPSHOT: GameSnapshot = {
   phase: 'idle',
@@ -51,6 +53,7 @@ export default function App() {
   const [gpuError, setGpuError] = useState(false);
   const [wallet, setWallet] = useState<WalletState>(() => walletStore.getState());
   const [shopOpen, setShopOpen] = useState(false);
+  const [themesOpen, setThemesOpen] = useState(false);
 
   useEffect(() => walletStore.subscribe(setWallet), []);
 
@@ -96,6 +99,7 @@ export default function App() {
       engineRef.current = engine;
       // Engine der se bana hai, is liye selected character yahan lagate hain
       engine.setCharacter(walletStore.getState().selected);
+      engine.setWorldTheme(walletStore.getState().selectedTheme, true);
       unsubGame = engine.subscribe((snap) => {
         setGame(snap);
       });
@@ -119,6 +123,15 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setCharacter(wallet.selected);
   }, [wallet.selected]);
+
+  // Selected world theme ko 3D scene ke saath sync rakhein
+  useEffect(() => {
+    engineRef.current?.setWorldTheme(wallet.selectedTheme);
+  }, [wallet.selectedTheme]);
+
+  const themeAlert = WORLD_THEMES.some(
+    (t) => !wallet.ownedThemes.includes(t.id) && wallet.coins >= t.price
+  );
 
   const handleToggleMute = useCallback(() => {
     const nextMuted = soundEngine.toggleMuted();
@@ -209,6 +222,8 @@ export default function App() {
         coins={wallet.coins}
         coinsEarned={wallet.lastEarned}
         onOpenShop={() => setShopOpen(true)}
+        onOpenThemes={() => setThemesOpen(true)}
+        themeAlert={themeAlert}
       />
 
       <CharacterShop
@@ -217,6 +232,18 @@ export default function App() {
         onClose={() => setShopOpen(false)}
         onBuy={(id) => walletStore.buy(id)}
         onSelect={(id) => walletStore.select(id)}
+      />
+
+      <ThemeShop
+        open={themesOpen}
+        wallet={wallet}
+        onClose={() => setThemesOpen(false)}
+        onBuy={(id) => {
+          if (walletStore.buyTheme(id)) setThemesOpen(false);
+        }}
+        onSelect={(id) => {
+          if (walletStore.selectTheme(id)) setThemesOpen(false);
+        }}
       />
 
       {/* Discreet AdMob Controls & Preview modal */}

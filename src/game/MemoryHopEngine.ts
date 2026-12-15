@@ -4,6 +4,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { soundEngine } from '../audio/soundEngine';
 import { GamePhase, GameSnapshot } from './types';
+import { getWorldTheme, WORLD_THEMES } from './worldThemes';
+import { buildScenery, Scenery } from './worldScenery';
 
 const HIGH_SCORE_STORAGE_KEY = 'memory_hop_high_score_v1';
 
@@ -308,6 +310,15 @@ export class MemoryHopEngine {
   // Level theme (colors that change every mission)
   private theme: LevelTheme = LEVEL_THEMES[0];
   private themeIndex = 0;
+  private worldId = 'classic';
+  private scenery: Scenery | null = null;
+  private hemiLight!: THREE.HemisphereLight;
+  private rimLight!: THREE.DirectionalLight;
+  private keyLight!: THREE.DirectionalLight;
+  private hemiSkyTarget = new THREE.Color(0x93c5fd);
+  private hemiGroundTarget = new THREE.Color(0x1e1b4b);
+  private rimTarget = new THREE.Color(0x38bdf8);
+  private keyTarget = new THREE.Color(0xfff1e0);
   private themeBlend = 0;
   private skyUniforms!: SkyUniforms;
   private starMat!: THREE.PointsMaterial;
@@ -503,11 +514,13 @@ export class MemoryHopEngine {
   private setupLighting(): void {
     // Cool sky / warm indigo ground hemisphere fill
     const hemi = new THREE.HemisphereLight(0x93c5fd, 0x1e1b4b, 0.85);
+    this.hemiLight = hemi;
     this.scene.add(hemi);
 
     // Warm key directional light
     const keyLight = new THREE.DirectionalLight(0xfff1e0, 1.9);
     keyLight.position.set(7, 14, 8);
+    this.keyLight = keyLight;
     keyLight.castShadow = !this.lowEnd;
     keyLight.shadow.mapSize.width = 1024;
     keyLight.shadow.mapSize.height = 1024;
@@ -524,6 +537,7 @@ export class MemoryHopEngine {
 
     // Cool neon cyan/violet rim backlight
     const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.15);
+    this.rimLight = rimLight;
     rimLight.position.set(-8, 6, -10);
     this.scene.add(rimLight);
   }
@@ -1242,11 +1256,19 @@ export class MemoryHopEngine {
 
   // ---- Mission theme (background + tile colors) ----
   private applyTheme(level: number, instant = false): void {
-    const idx = (level - 1) % LEVEL_THEMES.length;
+    // World theme (Space/Ocean/Airport/Desert) ho to uska fixed look, warna level-wise rang
+    const world = getWorldTheme(this.worldId);
+    const idx = world.look
+      ? 1000 + WORLD_THEMES.indexOf(world)
+      : (level - 1) % LEVEL_THEMES.length;
     if (idx === this.themeIndex && !instant) return;
     this.themeIndex = idx;
-    this.theme = LEVEL_THEMES[idx];
+    this.theme = world.look ?? LEVEL_THEMES[idx];
     const th = this.theme;
+    this.hemiSkyTarget.set(world.hemiSky);
+    this.hemiGroundTarget.set(world.hemiGround);
+    this.rimTarget.set(world.rim);
+    this.keyTarget.set(world.key);
 
     this.fogTarget.set(th.fog);
     th.sky.forEach((hex, i) => this.skyTargets[i].set(hex));
@@ -1262,12 +1284,46 @@ export class MemoryHopEngine {
     }
   }
 
+  /** Poore scene ka theme badalna (scenery + rang). instant=true ho to bina transition. */
+  public setWorldTheme(id: string, instant = false): void {
+    if (this.disposed) return;
+    const world = getWorldTheme(id);
+    if (world.id === this.worldId) return;
+    this.worldId = world.id;
+
+    if (this.scenery) {
+      this.scene.remove(this.scenery.group);
+      this.scenery.dispose();
+      this.scenery = null;
+    }
+    try {
+      const next = buildScenery(world.id, this.lowEnd);
+      if (next) {
+        this.scenery = next;
+        this.scene.add(next.group);
+      }
+    } catch (err) {
+      console.error('Theme scenery failed', err);
+    }
+
+    this.starPoints.visible = world.showStars;
+    this.envRings.forEach((r) => {
+      r.visible = world.showRings;
+    });
+    this.envPillarsMesh.visible = world.showPillars;
+    this.applyTheme(this.level, instant);
+  }
+
   private updateThemeBlend(dt: number): void {
     if (this.themeBlend <= 0) return;
     this.themeBlend -= dt;
     const done = this.themeBlend <= 0;
     const k = done ? 1 : 1 - Math.exp(-4.5 * dt);
 
+    this.hemiLight.color.lerp(this.hemiSkyTarget, k);
+    this.hemiLight.groundColor.lerp(this.hemiGroundTarget, k);
+    this.rimLight.color.lerp(this.rimTarget, k);
+    this.keyLight.color.lerp(this.keyTarget, k);
     (this.scene.background as THREE.Color).lerp(this.fogTarget, k);
     (this.scene.fog as THREE.FogExp2).color.lerp(this.fogTarget, k);
 
@@ -1748,6 +1804,7 @@ export class MemoryHopEngine {
 
   private updateScene(dt: number, elapsed: number): void {
     this.updateThemeBlend(dt);
+    this.scenery?.update(elapsed, dt);
 
     // 1. Ambient rings & stars
     this.starPoints.rotation.y = elapsed * 0.012;
@@ -1996,6 +2053,11 @@ export class MemoryHopEngine {
       t.beaconMat.dispose();
     });
 
+    if (this.scenery) {
+      this.scene.remove(this.scenery.group);
+      this.scenery.dispose();
+      this.scenery = null;
+    }
     this.characterGeos.forEach((g) => g.dispose());
     this.characterMats.forEach((m) => m.dispose());
     this.disposableGeometries.forEach((g) => g.dispose());

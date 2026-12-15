@@ -66,7 +66,7 @@ export interface AdMobBridgeAdapter {
 }
 
 import { Capacitor } from '@capacitor/core';
-import { REAL_ADMOB_IDS, USE_TEST_ADS } from './realAdIds';
+import { REAL_ADMOB_APP_ID, REAL_ADMOB_IDS, USE_TEST_ADS } from './realAdIds';
 
 function cloneConfig<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -85,7 +85,7 @@ export const GOOGLE_TEST_IDS = {
 export const DEFAULT_ADMOB_CONFIG: AdMobConfig = {
   enabled: true,
   testMode: USE_TEST_ADS,
-  androidAppId: GOOGLE_TEST_IDS.androidAppId,
+  androidAppId: USE_TEST_ADS ? GOOGLE_TEST_IDS.androidAppId : REAL_ADMOB_APP_ID,
   banner: {
     enabled: true,
     position: 'bottom',
