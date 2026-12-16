@@ -137,7 +137,7 @@ export const CharacterShop: React.FC<CharacterShopProps> = ({
           </div>
         </div>
         <p className="text-xs text-slate-400 mb-3">
-          Missions jeet kar coins kamayein aur naye characters kharidein.
+          Win missions to earn coins and buy new characters.
         </p>
 
         <div className="grid grid-cols-2 gap-3">

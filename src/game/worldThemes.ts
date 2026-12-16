@@ -31,7 +31,7 @@ export const WORLD_THEMES: WorldThemeDef[] = [
   {
     id: 'classic',
     name: 'Neon Night',
-    tagline: 'Original look, har mission par naye rang',
+    tagline: 'The original look, with new colors every mission',
     price: 0,
     hemiSky: 0x93c5fd,
     hemiGround: 0x1e1b4b,
@@ -45,7 +45,7 @@ export const WORLD_THEMES: WorldThemeDef[] = [
   {
     id: 'space',
     name: 'Space Orbit',
-    tagline: 'Satellites, chand aur sayare',
+    tagline: 'Satellites, a glowing moon and distant planets',
     price: 250,
     look: {
       name: 'Space Orbit',
@@ -68,7 +68,7 @@ export const WORLD_THEMES: WorldThemeDef[] = [
   {
     id: 'ocean',
     name: 'Ocean Deep',
-    tagline: 'Behta paani aur tairti machliyan',
+    tagline: 'Flowing water and swimming fish',
     price: 500,
     look: {
       name: 'Ocean Deep',
@@ -91,7 +91,7 @@ export const WORLD_THEMES: WorldThemeDef[] = [
   {
     id: 'airport',
     name: 'Airport',
-    tagline: 'Runway par udtay aur utartay jahaz',
+    tagline: 'Planes taking off and landing on the runway',
     price: 800,
     look: {
       name: 'Airport',
@@ -114,7 +114,7 @@ export const WORLD_THEMES: WorldThemeDef[] = [
   {
     id: 'desert',
     name: 'Golden Sand',
-    tagline: 'Raet, ahram aur oonton ka qafila',
+    tagline: 'Sand dunes, pyramids and a camel caravan',
     price: 1200,
     look: {
       name: 'Golden Sand',

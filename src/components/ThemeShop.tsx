@@ -171,7 +171,7 @@ export const ThemeShop: React.FC<ThemeShopProps> = ({ open, wallet, onClose, onB
           </div>
         </div>
         <p className="text-xs text-slate-400 mb-3">
-          Zyada missions jeetein, coins kamayein aur nayi dunya unlock karein.
+          Win more missions, earn coins and unlock new worlds.
         </p>
 
         <div className="grid grid-cols-2 gap-3">
@@ -215,7 +215,7 @@ export const ThemeShop: React.FC<ThemeShopProps> = ({ open, wallet, onClose, onB
                     }`}
                   >
                     {canAfford ? <Coins className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-                    <span>{canAfford ? `${th.price} mein lein` : `${th.price - wallet.coins} coins aur`}</span>
+                    <span>{canAfford ? `Buy for ${th.price}` : `${th.price - wallet.coins} more coins`}</span>
                   </button>
                 )}
               </div>

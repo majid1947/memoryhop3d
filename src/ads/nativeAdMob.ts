@@ -5,9 +5,11 @@ import {
   BannerAdPluginEvents,
   BannerAdPosition,
   BannerAdSize,
+  InterstitialAdPluginEvents,
   RewardAdPluginEvents,
 } from '@capacitor-community/admob';
 import { adMobManager } from './AdMobManager';
+import { adDebug, errText } from './adDebug';
 
 // Native banner floats ABOVE the web page, so tell the HUD how much room to leave.
 let bannerPosition: 'top' | 'bottom' = 'bottom';
@@ -26,6 +28,7 @@ export async function initNativeAdMob(): Promise<void> {
   try {
     // Consent form (required by Google for users in the EEA / UK)
     const info = await AdMob.requestConsentInfo();
+    adDebug.log(`Consent: status=${info.status}, formAvailable=${info.isConsentFormAvailable}`);
     if (
       info.isConsentFormAvailable &&
       info.status === AdmobConsentStatus.REQUIRED
@@ -34,14 +37,37 @@ export async function initNativeAdMob(): Promise<void> {
     }
   } catch (e) {
     console.warn('AdMob consent step skipped', e);
+    adDebug.log(`Consent skipped: ${errText(e)}`);
   }
 
   try {
     await AdMob.initialize({ initializeForTesting: cfg.testMode });
   } catch (e) {
     console.warn('AdMob initialize failed', e);
+    adDebug.log(`AdMob initialize FAILED: ${errText(e)}`);
     return;
   }
+  adDebug.log(`AdMob initialized (testMode=${cfg.testMode})`);
+
+  const watch = async (
+    ev: string,
+    label: string
+  ): Promise<void> => {
+    try {
+      await AdMob.addListener(ev as never, ((info: unknown) => {
+        adDebug.log(`${label}${info ? ': ' + errText(info) : ''}`);
+      }) as never);
+    } catch {
+      // ignore
+    }
+  };
+  await watch(BannerAdPluginEvents.Loaded, 'Banner loaded');
+  await watch(BannerAdPluginEvents.FailedToLoad, 'Banner FAILED to load');
+  await watch(InterstitialAdPluginEvents.Loaded, 'Interstitial loaded');
+  await watch(InterstitialAdPluginEvents.FailedToLoad, 'Interstitial FAILED to load');
+  await watch(RewardAdPluginEvents.Loaded, 'Rewarded loaded');
+  await watch(RewardAdPluginEvents.FailedToLoad, 'Rewarded FAILED to load');
+  await watch(RewardAdPluginEvents.FailedToShow, 'Rewarded FAILED to show');
 
   try {
     await AdMob.addListener(BannerAdPluginEvents.SizeChanged, (size) => {
@@ -74,11 +100,16 @@ export async function initNativeAdMob(): Promise<void> {
     },
 
     showInterstitial: async (adUnitId) => {
-      await AdMob.prepareInterstitial({
-        adId: adUnitId,
-        isTesting: adMobManager.getConfig().testMode,
-      });
-      await AdMob.showInterstitial();
+      try {
+        await AdMob.prepareInterstitial({
+          adId: adUnitId,
+          isTesting: adMobManager.getConfig().testMode,
+        });
+        await AdMob.showInterstitial();
+      } catch (e) {
+        adDebug.log(`Interstitial error: ${errText(e)}`);
+        throw e;
+      }
     },
 
     showRewarded: async (adUnitId) => {
@@ -97,6 +128,8 @@ export async function initNativeAdMob(): Promise<void> {
         await AdMob.showRewardVideoAd();
       } catch (e) {
         console.warn('Rewarded ad failed', e);
+        adDebug.log(`Rewarded error: ${errText(e)}`);
+        adDebug.toast('No ad is available right now. Please try again in a moment.');
       } finally {
         await handle.remove();
       }
@@ -120,6 +153,7 @@ export async function initNativeAdMob(): Promise<void> {
       });
     } catch (e) {
       console.warn('Banner failed', e);
+      adDebug.log(`Banner error: ${errText(e)}`);
     }
   }
 }

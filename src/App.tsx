@@ -10,6 +10,10 @@ import { coinsForLevel } from './game/characters';
 import { wallet as walletStore, WalletState } from './game/wallet';
 import { CharacterShop } from './components/CharacterShop';
 import { ThemeShop } from './components/ThemeShop';
+import { AdDebugPanel } from './components/AdDebugPanel';
+import { HomeDashboard } from './components/HomeDashboard';
+import { CHARACTERS } from './game/characters';
+import { adDebug } from './ads/adDebug';
 import { WORLD_THEMES } from './game/worldThemes';
 
 const INITIAL_GAME_SNAPSHOT: GameSnapshot = {
@@ -21,6 +25,8 @@ const INITIAL_GAME_SNAPSHOT: GameSnapshot = {
   maxLives: 3,
   streak: 0,
   gridSize: 3,
+  gridCols: 3,
+  gridRows: 3,
   sequenceLength: 3,
   progressIndex: 0,
   replayCount: 0,
@@ -29,6 +35,8 @@ const INITIAL_GAME_SNAPSHOT: GameSnapshot = {
   lastEventMessage: 'Press Start Game to watch the glowing sequence',
   lastLevelBonus: 0,
   nextGridSize: 3,
+  nextGridCols: 3,
+  nextGridRows: 3,
 };
 
 // Loading screen (index.html mein #boot-loader) ko fade-out karke hata deta hai
@@ -138,8 +146,25 @@ export default function App() {
     setMuted(nextMuted);
   }, []);
 
+  const [viewLabel, setViewLabel] = useState('Normal');
+  const [homeOpen, setHomeOpen] = useState(true);
+  const [adPanelOpen, setAdPanelOpen] = useState(false);
+  const [adToast, setAdToast] = useState('');
+  const titleTaps = useRef({ n: 0, t: 0 });
+  useEffect(() => adDebug.subscribe(() => setAdToast(adDebug.getToast())), []);
+  const handleTitleTap = useCallback(() => {
+    const now = Date.now();
+    const s = titleTaps.current;
+    s.n = now - s.t < 1500 ? s.n + 1 : 1;
+    s.t = now;
+    if (s.n >= 7) {
+      s.n = 0;
+      setAdPanelOpen(true);
+    }
+  }, []);
   const handleResetCamera = useCallback(() => {
-    engineRef.current?.resetCamera();
+    const p = engineRef.current?.cycleCameraPreset();
+    if (p) setViewLabel(p === 'top' ? 'Top' : p === 'low' ? 'Low' : 'Normal');
   }, []);
 
   const handleStartGame = useCallback(() => {
@@ -184,11 +209,6 @@ export default function App() {
               &quot;Android System WebView&quot; and Google Chrome from the Play
               Store, then open the game again.
             </p>
-            <p className="text-sm text-slate-400">
-              Is phone mein 3D graphics (WebGL 2) support nahi ho rahi. Play
-              Store se &quot;Android System WebView&quot; aur Chrome update
-              karein, phir game dobara kholein.
-            </p>
           </div>
         </div>
       )}
@@ -214,6 +234,9 @@ export default function App() {
         muted={muted}
         onToggleMute={handleToggleMute}
         onResetCamera={handleResetCamera}
+        viewLabel={viewLabel}
+        onTitleTap={handleTitleTap}
+        onOpenHome={() => setHomeOpen(true)}
         onStartGame={handleStartGame}
         onNextMission={handleNextMission}
         onReplaySequence={handleReplaySequence}
@@ -225,6 +248,30 @@ export default function App() {
         onOpenThemes={() => setThemesOpen(true)}
         themeAlert={themeAlert}
       />
+
+      <HomeDashboard
+        open={homeOpen && !gpuError}
+        coins={wallet.coins}
+        highScore={game.highScore}
+        charactersOwned={wallet.owned.length}
+        charactersTotal={CHARACTERS.length}
+        muted={muted}
+        canContinue={game.phase !== 'idle' && game.phase !== 'game_over'}
+        onPlay={() => {
+          if (game.phase === 'idle' || game.phase === 'game_over') handleStartGame();
+          setHomeOpen(false);
+        }}
+        onOpenCharacters={() => setShopOpen(true)}
+        onOpenWorlds={() => setThemesOpen(true)}
+        onToggleMute={handleToggleMute}
+      />
+
+      <AdDebugPanel open={adPanelOpen} onClose={() => setAdPanelOpen(false)} />
+      {adToast && (
+        <div className="fixed bottom-28 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] px-4 py-2 rounded-xl bg-[#0a1022]/95 border border-white/20 text-sm text-white text-center">
+          {adToast}
+        </div>
+      )}
 
       <CharacterShop
         open={shopOpen}

@@ -4,6 +4,7 @@ import {
   Camera,
   Coins,
   Heart,
+  Home,
   Palette,
   Play,
   RotateCcw,
@@ -24,6 +25,9 @@ interface GameHudProps {
   muted: boolean;
   onToggleMute: () => void;
   onResetCamera: () => void;
+  viewLabel?: string;
+  onTitleTap?: () => void;
+  onOpenHome?: () => void;
   onStartGame: () => void;
   onNextMission: () => void;
   onReplaySequence: () => void;
@@ -42,6 +46,9 @@ export const GameHud: React.FC<GameHudProps> = ({
   muted,
   onToggleMute,
   onResetCamera,
+  viewLabel,
+  onTitleTap,
+  onOpenHome,
   onStartGame,
   onNextMission,
   onReplaySequence,
@@ -80,7 +87,10 @@ export const GameHud: React.FC<GameHudProps> = ({
         <header className="w-full max-w-5xl mx-auto bg-[#0a1022]/90 border border-white/12 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-4 pointer-events-auto shadow-lg">
           {/* Brand */}
           <div className="flex items-center gap-3 shrink-0">
-            <span className="font-display text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap">
+            <span
+              className="font-display text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap select-none"
+              onClick={onTitleTap}
+            >
               Memory Hop 3D
             </span>
           </div>
@@ -171,14 +181,26 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <Volume2 className="w-4 h-4 text-sky-300" />
               )}
             </button>
+            {onOpenHome && (
+              <button
+                type="button"
+                onClick={onOpenHome}
+                className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                aria-label="Home"
+                title="Home"
+              >
+                <Home className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onResetCamera}
-              className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-              aria-label="Reset camera view"
-              title="Reset camera view"
+              className="px-2 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer flex items-center gap-1"
+              aria-label="Change camera view"
+              title="Change camera view"
             >
               <Camera className="w-4 h-4" />
+              <span className="text-[11px] font-medium">{viewLabel ?? 'Normal'}</span>
             </button>
             {!isNative && (
             <button
@@ -291,8 +313,8 @@ export const GameHud: React.FC<GameHudProps> = ({
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                Next: Level {game.level + 1} ({game.nextGridSize}×
-                {game.nextGridSize} grid)
+                Next: Level {game.level + 1} ({game.nextGridCols}×
+                {game.nextGridRows} = {game.nextGridCols * game.nextGridRows} blocks)
               </span>
             </div>
 
@@ -316,7 +338,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 Game Over
               </h2>
               <p className="text-sm text-slate-300">
-                Reached Level {game.level} on a {game.gridSize}×{game.gridSize} arena
+                Reached Level {game.level} on a {game.gridCols}×{game.gridRows} arena
               </p>
             </div>
 
@@ -392,7 +414,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  Grid: {game.gridSize}×{game.gridSize}
+                  Blocks: {game.gridCols * game.gridRows}
                 </span>
                 {game.streak > 1 && (
                   <>

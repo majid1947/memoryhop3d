@@ -9,6 +9,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export interface Scenery {
   group: THREE.Group;
+  /** 'camera' = group camera ke saath chalta hai (sky ki cheezein hamesha screen mein dikhen) */
+  follow?: 'camera';
   update: (t: number, dt: number) => void;
   dispose: () => void;
 }
@@ -133,9 +135,9 @@ function buildSpace(low: boolean): Scenery {
   });
   const moon = mesh(
     group,
-    new THREE.SphereGeometry(6.5, seg[0], seg[1]),
+    new THREE.SphereGeometry(6.2, seg[0], seg[1]),
     new THREE.MeshStandardMaterial({ map: moonTex, emissiveMap: moonTex, emissive: 0x555566, roughness: 1, fog: false }),
-    -32, 16, -44
+    -5.5, 9, -52
   );
 
   // Zameen jaisa neela sayara
@@ -152,20 +154,21 @@ function buildSpace(low: boolean): Scenery {
   });
   const earth = mesh(
     group,
-    new THREE.SphereGeometry(5, seg[0], seg[1]),
+    new THREE.SphereGeometry(5.2, seg[0], seg[1]),
     new THREE.MeshStandardMaterial({ map: earthTex, emissiveMap: earthTex, emissive: 0x333344, roughness: 0.9, fog: false }),
-    36, 11, -46
+    6.4, 6.5, -48
   );
   mesh(
     group,
-    new THREE.SphereGeometry(5.4, 16, 12),
+    new THREE.SphereGeometry(5.6, 16, 12),
     basic(0x6ab7ff, { transparent: true, opacity: 0.2, side: THREE.BackSide, depthWrite: false, fog: false }),
-    36, 11, -46
+    6.4, 6.5, -48
   );
 
   // Chhalle wala sayara
   const ringedGroup = new THREE.Group();
-  ringedGroup.position.set(6, 27, -62);
+  ringedGroup.position.set(1.5, 13.5, -78);
+  ringedGroup.scale.setScalar(1.25);
   ringedGroup.rotation.set(0.35, 0, 0.25);
   group.add(ringedGroup);
   const bandTex = canvasTex(64, 128, (g) => {
@@ -194,7 +197,7 @@ function buildSpace(low: boolean): Scenery {
   ].slice(0, low ? 2 : 3);
   const sats = satCfg.map((c) => {
     const s = makeSatellite();
-    s.scale.setScalar(c.sc);
+    s.scale.setScalar(c.sc * 2.2);
     group.add(s);
     return { s, ...c };
   });
@@ -212,7 +215,9 @@ function buildSpace(low: boolean): Scenery {
   for (let i = 0; i < astCount; i++) {
     const a = R() * Math.PI * 2;
     const rad = 28 + R() * 16;
-    dummy.position.set(Math.cos(a) * rad, -3 + R() * 18, Math.sin(a) * rad);
+    void a;
+    void rad;
+    dummy.position.set((R() - 0.5) * 32, 1 + R() * 12, -30 - R() * 30);
     dummy.rotation.set(R() * 6, R() * 6, R() * 6);
     dummy.scale.setScalar(0.5 + R() * 1.4);
     dummy.updateMatrix();
@@ -231,20 +236,21 @@ function buildSpace(low: boolean): Scenery {
   );
   tail.rotation.z = Math.PI / 2;
   group.add(comet);
-  const cStart = new THREE.Vector3(-58, 38, -36);
-  const cEnd = new THREE.Vector3(48, 6, -54);
+  const cStart = new THREE.Vector3(-22, 16, -40);
+  const cEnd = new THREE.Vector3(22, 5, -58);
   comet.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), cEnd.clone().sub(cStart).normalize());
 
   return {
     group,
+    follow: 'camera',
     update(t) {
       moon.rotation.y = t * 0.02;
       earth.rotation.y = t * 0.035;
       ringedGroup.rotation.y = t * 0.03;
-      astGroup.rotation.y = t * 0.015;
+      astGroup.position.x = Math.sin(t * 0.05) * 2;
       for (const c of sats) {
         const a = c.ph + t * c.sp;
-        c.s.position.set(Math.cos(a) * c.r, c.y + Math.sin(a * 1.7) * 1.2, Math.sin(a) * c.r);
+        c.s.position.set(Math.cos(a) * c.r * 0.5, 5 + c.y * 0.25 + Math.sin(a * 1.7) * 1.0, -36 + Math.sin(a) * c.r * 0.28);
         c.s.rotation.y = -a + (c.sp > 0 ? -Math.PI / 2 : Math.PI / 2);
         c.s.rotation.z = Math.sin(t * 0.5 + c.ph) * 0.15;
         const blink = c.s.userData.blink as THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;

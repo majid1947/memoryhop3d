@@ -14,7 +14,9 @@ export interface GameSnapshot {
   lives: number;
   maxLives: number;
   streak: number;
-  gridSize: number; // 3 for 3x3, 4 for 4x4
+  gridSize: number; // columns (kept for compatibility)
+  gridCols: number;
+  gridRows: number;
   sequenceLength: number;
   progressIndex: number; // how many tiles player has matched in current level
   replayCount: number; // how many 'Watch Again' replays used this level
@@ -23,4 +25,6 @@ export interface GameSnapshot {
   lastEventMessage: string;
   lastLevelBonus: number;
   nextGridSize: number;
+  nextGridCols: number;
+  nextGridRows: number;
 }

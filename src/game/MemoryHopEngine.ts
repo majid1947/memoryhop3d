@@ -184,12 +184,26 @@ function detectSoftwareGl(): boolean {
   }
 }
 
+// More blocks every mission: [columns, rows]
+const LEVEL_GRIDS: Array<[number, number]> = [
+  [3, 3], // 9 blocks
+  [3, 4], // 12
+  [4, 4], // 16
+  [4, 5], // 20
+  [5, 5], // 25
+  [5, 6], // 30 (max)
+];
+
+function gridForLevel(level: number): [number, number] {
+  return LEVEL_GRIDS[Math.min(Math.max(level, 1), LEVEL_GRIDS.length) - 1];
+}
+
 function detectLowEnd(): boolean {
   try {
     const nav = navigator as Navigator & { deviceMemory?: number };
     const mem = nav.deviceMemory;
     const cores = nav.hardwareConcurrency;
-    return (typeof mem === 'number' && mem <= 2) || (typeof cores === 'number' && cores <= 4);
+    return typeof mem === 'number' && mem <= 1 && typeof cores === 'number' && cores <= 4;
   } catch {
     return false;
   }
@@ -400,7 +414,19 @@ export class MemoryHopEngine {
   private lives = 3;
   private maxLives = 3;
   private streak = 0;
-  private gridSize = 3;
+  private gridCols = 3;
+  private gridRows = 3;
+  private gridSpacing = 2.45;
+  private gridTileSize = 1.88;
+  private tileScale = 1;
+  private camFitDist = 13.6;
+  private camFitTimer = 0;
+  private camOffset = new THREE.Vector3();
+  private camPreset: 'default' | 'top' | 'side' | 'low' = 'default';
+  private pixelCap = 2;
+  private qualityFrames = 0;
+  private qualityTime = 0;
+  private qualityChecked = false;
   private sequence: number[] = [];
   private progressIndex = 0;
   private replayCount = 0;
@@ -500,7 +526,8 @@ export class MemoryHopEngine {
     this.buildSelectionReticle();
     this.buildPlayerCharacter();
     this.setupParticlePool();
-    this.rebuildGrid(3);
+    this.rebuildGrid(3, 3);
+    this.fitCameraToGrid(true);
 
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
@@ -1095,7 +1122,7 @@ export class MemoryHopEngine {
     }
   }
 
-  private rebuildGrid(size: number): void {
+  private rebuildGrid(cols: number, rows: number): void {
     // Clear existing tiles
     this.tiles.forEach((t) => {
       this.tileGroup.remove(t.group);
@@ -1106,11 +1133,18 @@ export class MemoryHopEngine {
     });
     this.tiles = [];
     this.hitMeshes = [];
-    this.gridSize = size;
+    this.gridCols = cols;
+    this.gridRows = rows;
 
-    const spacing = size === 3 ? 2.45 : 2.15;
-    const tileSize = size === 3 ? 1.88 : 1.68;
-    const offset = ((size - 1) * spacing) / 2;
+    // Width hamesha ek jaisi: zyada columns = chhote blocks
+    const spacing = Math.min(2.45, 7.35 / cols);
+    const tileSize = spacing * 0.767;
+    const offsetX = ((cols - 1) * spacing) / 2;
+    const offsetZ = ((rows - 1) * spacing) / 2;
+    this.gridSpacing = spacing;
+    this.gridTileSize = tileSize;
+    this.tileScale = tileSize / 1.88;
+    this.playerRoot.scale.setScalar(Math.max(0.7, Math.min(1, (spacing / 2.45) * 1.12)));
 
     // Shared geometries for current grid size
     const deckShape = createRoundedSquareShape(tileSize, 0.26);
@@ -1152,11 +1186,11 @@ export class MemoryHopEngine {
     this.disposableGeometries.push(deckGeo, padGeo, basePodGeo, beaconGeo, hitGeo);
     this.disposableMaterials.push(hitMat, trimMat);
 
-    for (let r = 0; r < size; r++) {
-      for (let c = 0; c < size; c++) {
-        const index = r * size + c;
-        const x = c * spacing - offset;
-        const z = r * spacing - offset;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const index = r * cols + c;
+        const x = c * spacing - offsetX;
+        const z = r * spacing - offsetZ;
         const palette = this.theme.tiles;
         const baseColor = new THREE.Color(palette[index % palette.length]);
 
@@ -1241,7 +1275,7 @@ export class MemoryHopEngine {
     }
 
     // Center player on center tile
-    const centerIdx = Math.floor((size * size) / 2);
+    const centerIdx = Math.floor(rows / 2) * cols + Math.floor(cols / 2);
     this.currentTileIndex = centerIdx;
     this.selectedTileIndex = centerIdx;
     const centerTile = this.tiles[centerIdx];
@@ -1366,10 +1400,12 @@ export class MemoryHopEngine {
     this.replayCount = 0;
     this.lastLevelBonus = 0;
 
-    if (this.gridSize !== 3) {
-      this.rebuildGrid(3);
+    const [gc, gr] = gridForLevel(1);
+    if (this.gridCols !== gc || this.gridRows !== gr) {
+      this.rebuildGrid(gc, gr);
+      this.fitCameraToGrid(false);
     } else {
-      const centerIdx = 4;
+      const centerIdx = Math.floor(gr / 2) * gc + Math.floor(gc / 2);
       this.currentTileIndex = centerIdx;
       this.selectedTileIndex = centerIdx;
       const t = this.tiles[centerIdx];
@@ -1410,7 +1446,7 @@ export class MemoryHopEngine {
 
   private generateSequenceForLevel(level: number): number[] {
     const length = Math.min(14, level + 2);
-    const totalTiles = this.gridSize * this.gridSize;
+    const totalTiles = this.gridCols * this.gridRows;
     const seq: number[] = [];
     for (let i = 0; i < length; i++) {
       let next = Math.floor(Math.random() * totalTiles);
@@ -1426,9 +1462,10 @@ export class MemoryHopEngine {
   private startLevelSequence(generateNew: boolean): void {
     this.clearSequenceTimers();
     if (generateNew) this.applyTheme(this.level);
-    const targetGrid = this.level >= 5 ? 4 : 3;
-    if (targetGrid !== this.gridSize) {
-      this.rebuildGrid(targetGrid);
+    const [tc, tr] = gridForLevel(this.level);
+    if (tc !== this.gridCols || tr !== this.gridRows) {
+      this.rebuildGrid(tc, tr);
+      this.fitCameraToGrid(false);
     }
 
     if (generateNew) {
@@ -1707,8 +1744,8 @@ export class MemoryHopEngine {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-    const row = Math.floor(this.selectedTileIndex / this.gridSize);
-    const col = this.selectedTileIndex % this.gridSize;
+    const row = Math.floor(this.selectedTileIndex / this.gridCols);
+    const col = this.selectedTileIndex % this.gridCols;
     let nextRow = row;
     let nextCol = col;
     let moved = false;
@@ -1721,7 +1758,7 @@ export class MemoryHopEngine {
         break;
       case 'ArrowDown':
       case 'KeyS':
-        nextRow = Math.min(this.gridSize - 1, row + 1);
+        nextRow = Math.min(this.gridRows - 1, row + 1);
         moved = true;
         break;
       case 'ArrowLeft':
@@ -1731,7 +1768,7 @@ export class MemoryHopEngine {
         break;
       case 'ArrowRight':
       case 'KeyD':
-        nextCol = Math.min(this.gridSize - 1, col + 1);
+        nextCol = Math.min(this.gridCols - 1, col + 1);
         moved = true;
         break;
       case 'Space':
@@ -1743,7 +1780,7 @@ export class MemoryHopEngine {
 
     if (moved) {
       e.preventDefault();
-      this.selectedTileIndex = nextRow * this.gridSize + nextCol;
+      this.selectedTileIndex = nextRow * this.gridCols + nextCol;
       this.updateReticleVisual();
       this.emitSnapshot();
     }
@@ -1757,11 +1794,12 @@ export class MemoryHopEngine {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(this.getPixelRatio());
+    this.fitCameraToGrid(false);
   };
 
   private getPixelRatio(): number {
     if (this.isSoftwareGl || this.lowEnd) return 1;
-    return Math.min(window.devicePixelRatio, 1.75);
+    return Math.min(window.devicePixelRatio, this.pixelCap);
   }
 
   private afterDraw(cb: () => void): void {
@@ -1793,6 +1831,11 @@ export class MemoryHopEngine {
 
     this.updateScene(delta, elapsed);
     this.controls.update();
+    if (this.scenery?.follow === 'camera') {
+      // Sky ki cheezein (chand, sayare, satellites) hamesha camera ke saamne rahen
+      this.scenery.group.position.copy(this.camera.position);
+      this.scenery.group.quaternion.copy(this.camera.quaternion);
+    }
     this.renderer.render(this.scene, this.camera);
 
     if (this.isSoftwareGl) {
@@ -1803,6 +1846,8 @@ export class MemoryHopEngine {
   };
 
   private updateScene(dt: number, elapsed: number): void {
+    this.updateCameraFit(dt);
+    this.monitorQuality(dt);
     this.updateThemeBlend(dt);
     this.scenery?.update(elapsed, dt);
 
@@ -1853,7 +1898,8 @@ export class MemoryHopEngine {
       if (selTile) {
         this.selectionReticle.position.y = selTile.group.position.y + 0.23;
         const pulseScale = 1 + Math.sin(elapsed * 5.2) * 0.035;
-        this.selectionReticle.scale.set(pulseScale, 1, pulseScale);
+        const rs = pulseScale * this.tileScale;
+        this.selectionReticle.scale.set(rs, 1, rs);
       }
     }
 
@@ -1988,8 +2034,123 @@ export class MemoryHopEngine {
     }
   }
 
+  // ---- Camera: grid ke hisaab se poora screen mein fit + angle presets ----
+  private presetDirection(): THREE.Vector3 {
+    switch (this.camPreset) {
+      case 'top':
+        return new THREE.Vector3(0, Math.cos(0.42), Math.sin(0.42)).normalize();
+      case 'low':
+        return new THREE.Vector3(0, Math.cos(1.12), Math.sin(1.12)).normalize();
+      default:
+        return new THREE.Vector3(0, 8.6, 10.6).normalize();
+    }
+  }
+
+  private computeFitDistance(): number {
+    const half = this.gridTileSize / 2 + 0.12;
+    const hw = ((this.gridCols - 1) * this.gridSpacing) / 2 + half;
+    const hd = ((this.gridRows - 1) * this.gridSpacing) / 2 + half;
+    const target = new THREE.Vector3(0, 0.3, 0);
+    const dir = this.presetDirection();
+    const cam = new THREE.PerspectiveCamera(this.camera.fov, this.camera.aspect, 0.1, 180);
+    const corners: Array<[number, number]> = [
+      [-hw, -hd],
+      [hw, -hd],
+      [-hw, hd],
+      [hw, hd],
+    ];
+    const v = new THREE.Vector3();
+    let dist = 13.6;
+    for (let i = 0; i < 80; i++) {
+      cam.position.copy(dir).multiplyScalar(dist).add(target);
+      cam.lookAt(target);
+      cam.updateMatrixWorld(true);
+      cam.updateProjectionMatrix();
+      let ok = true;
+      for (const [x, z] of corners) {
+        v.set(x, 0, z).project(cam);
+        if (Math.abs(v.x) > 0.93 || v.y > 0.52 || v.y < -0.5) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) break;
+      dist *= 1.04;
+    }
+    return Math.min(dist, 46);
+  }
+
+  private fitCameraToGrid(instant: boolean): void {
+    this.camFitDist = this.computeFitDistance();
+    this.controls.maxDistance = Math.max(19, this.camFitDist * 1.5);
+    if (instant) {
+      this.camera.position
+        .copy(this.presetDirection())
+        .multiplyScalar(this.camFitDist)
+        .add(this.controls.target);
+      this.controls.update();
+    } else {
+      this.camFitTimer = 2.5;
+    }
+  }
+
+  /** Camera view: default, top (bird's eye) or low (side). */
+  public setCameraPreset(preset: 'default' | 'top' | 'low'): void {
+    this.camPreset = preset;
+    this.controls.target.set(0, 0.3, 0);
+    this.camFitDist = this.computeFitDistance();
+    this.controls.maxDistance = Math.max(19, this.camFitDist * 1.5);
+    this.camera.position
+      .copy(this.presetDirection())
+      .multiplyScalar(this.camFitDist)
+      .add(this.controls.target);
+    this.controls.update();
+  }
+
+  public cycleCameraPreset(): 'default' | 'top' | 'low' {
+    const order: Array<'default' | 'top' | 'low'> = ['default', 'top', 'low'];
+    const next = order[(order.indexOf(this.camPreset) + 1) % order.length];
+    this.setCameraPreset(next);
+    return next;
+  }
+
+  private updateCameraFit(dt: number): void {
+    if (this.camFitTimer <= 0 || this.userControllingCamera) return;
+    this.camFitTimer -= dt;
+    this.camOffset.copy(this.camera.position).sub(this.controls.target);
+    const len = this.camOffset.length();
+    if (len < 0.001) return;
+    const next = THREE.MathUtils.damp(len, this.camFitDist, 3, dt);
+    this.camOffset.setLength(next);
+    this.camera.position.copy(this.controls.target).add(this.camOffset);
+  }
+
+  // ---- Quality: screen sharp rahe; sirf bohat slow phone par resolution kam ----
+  private monitorQuality(dt: number): void {
+    if (this.qualityChecked || this.lowEnd) return;
+    this.qualityFrames++;
+    if (this.qualityFrames <= 60) return;
+    this.qualityTime += dt;
+    if (this.qualityFrames < 60 + 120) return;
+    this.qualityChecked = true;
+    if (this.qualityTime / 120 > 0.038) {
+      this.pixelCap = 1.25;
+      this.renderer.setPixelRatio(this.getPixelRatio());
+      this.renderer.shadowMap.enabled = false;
+      if (this.keyLight) this.keyLight.castShadow = false;
+      this.scene.traverse((o) => {
+        const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        if (!mat) return;
+        (Array.isArray(mat) ? mat : [mat]).forEach((m) => {
+          m.needsUpdate = true;
+        });
+      });
+    }
+  }
+
   public resetCamera(): void {
-    this.camera.position.set(0, 8.6, 10.6);
+    this.setCameraPreset('default');
+    this.camera.position.set(0, 8.6, 10.6).normalize().multiplyScalar(this.camFitDist).add(this.controls.target);
     this.controls.target.set(0, 0.3, 0);
     this.controls.update();
   }
@@ -2003,7 +2164,9 @@ export class MemoryHopEngine {
       lives: this.lives,
       maxLives: this.maxLives,
       streak: this.streak,
-      gridSize: this.gridSize,
+      gridSize: this.gridCols,
+      gridCols: this.gridCols,
+      gridRows: this.gridRows,
       sequenceLength: this.sequence.length,
       progressIndex: this.progressIndex,
       replayCount: this.replayCount,
@@ -2011,7 +2174,9 @@ export class MemoryHopEngine {
       selectedTileIndex: this.selectedTileIndex,
       lastEventMessage: this.lastEventMessage,
       lastLevelBonus: this.lastLevelBonus,
-      nextGridSize: this.level + 1 >= 5 ? 4 : 3,
+      nextGridSize: gridForLevel(this.level + 1)[0],
+      nextGridCols: gridForLevel(this.level + 1)[0],
+      nextGridRows: gridForLevel(this.level + 1)[1],
     };
   }
 
