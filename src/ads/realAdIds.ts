@@ -9,7 +9,7 @@
 //
 // AdMob App ID alag jagah hai: android/app/src/main/res/values/strings.xml
 // (admob_app_id) - wahan bhi asli App ID laga di gayi hai.
-export const USE_TEST_ADS = false;
+export const USE_TEST_ADS = true;
 
 // =====================================================================
 // AD PROVIDER  (ek waqt mein sirf ek network chalta hai)
