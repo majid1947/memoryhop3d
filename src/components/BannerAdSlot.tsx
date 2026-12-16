@@ -26,7 +26,7 @@ export const BannerAdSlot: React.FC<BannerAdSlotProps> = ({
           </span>
           <div className="min-w-0">
             <div className="text-xs font-medium text-slate-100 truncate">
-              AdMob Banner Slot (320×50)
+              Ad Banner Slot (320×50)
             </div>
             <div className="text-[10px] font-mono-tabular text-slate-400 truncate">
               {activeId}

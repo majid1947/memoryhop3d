@@ -66,7 +66,7 @@ export interface AdMobBridgeAdapter {
 }
 
 import { Capacitor } from '@capacitor/core';
-import { REAL_ADMOB_APP_ID, REAL_ADMOB_IDS, USE_TEST_ADS } from './realAdIds';
+import { AD_PROVIDER, REAL_ADMOB_APP_ID, REAL_ADMOB_IDS, STARTIO_APP_ID, USE_TEST_ADS } from './realAdIds';
 
 function cloneConfig<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -82,28 +82,40 @@ export const GOOGLE_TEST_IDS = {
   rewarded: 'ca-app-pub-3940256099942544/5224354917',
 } as const;
 
+// Jo network chal raha hai (Start.io / AdMob) uski IDs yahan se aati hain.
+// Start.io mein ad unit ID nahi hoti, isliye wahan sirf naam ke labels hain.
+const STARTIO_ON = AD_PROVIDER === 'startio';
+const ADS_ON = AD_PROVIDER !== 'none';
+const STARTIO_UNITS = { banner: 'startio-banner', interstitial: 'startio-interstitial', rewarded: 'startio-rewarded' };
+const LIVE = STARTIO_ON
+  ? { appId: STARTIO_APP_ID, ...STARTIO_UNITS }
+  : { appId: REAL_ADMOB_APP_ID, ...REAL_ADMOB_IDS };
+const TEST = STARTIO_ON
+  ? { appId: STARTIO_APP_ID, ...STARTIO_UNITS }
+  : { ...GOOGLE_TEST_IDS, appId: GOOGLE_TEST_IDS.androidAppId };
+
 export const DEFAULT_ADMOB_CONFIG: AdMobConfig = {
-  enabled: true,
+  enabled: ADS_ON,
   testMode: USE_TEST_ADS,
-  androidAppId: USE_TEST_ADS ? GOOGLE_TEST_IDS.androidAppId : REAL_ADMOB_APP_ID,
+  androidAppId: USE_TEST_ADS ? TEST.appId : LIVE.appId,
   banner: {
-    enabled: true,
+    enabled: ADS_ON,
     position: 'bottom',
-    adUnitId: REAL_ADMOB_IDS.banner,
-    testAdUnitId: GOOGLE_TEST_IDS.banner,
+    adUnitId: LIVE.banner,
+    testAdUnitId: TEST.banner,
   },
   interstitial: {
-    enabled: true,
-    adUnitId: REAL_ADMOB_IDS.interstitial,
-    testAdUnitId: GOOGLE_TEST_IDS.interstitial,
+    enabled: ADS_ON,
+    adUnitId: LIVE.interstitial,
+    testAdUnitId: TEST.interstitial,
     triggerOn: 'game_over',
     frequency: 3,
     cooldownSeconds: 45,
   },
   rewarded: {
-    enabled: true,
-    adUnitId: REAL_ADMOB_IDS.rewarded,
-    testAdUnitId: GOOGLE_TEST_IDS.rewarded,
+    enabled: ADS_ON,
+    adUnitId: LIVE.rewarded,
+    testAdUnitId: TEST.rewarded,
     rewardLives: 1,
     maxContinuesPerRun: 2,
     previewDurationSeconds: 5,

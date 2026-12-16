@@ -5,7 +5,6 @@ import {
   Globe,
   Hash,
   LayoutGrid,
-  Lock,
   Music,
   Play,
   Search,
@@ -14,6 +13,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { MiniGameId } from '../minigames/types';
 
 interface HomeDashboardProps {
   open: boolean;
@@ -26,15 +26,16 @@ interface HomeDashboardProps {
   onPlay: () => void;
   onOpenCharacters: () => void;
   onOpenWorlds: () => void;
+  onOpenGame: (id: MiniGameId) => void;
   onToggleMute: () => void;
 }
 
-const UPCOMING = [
-  { name: 'Mirror Hop', desc: 'Repeat the path backwards', icon: FlipHorizontal, color: 'from-fuchsia-500/30 to-purple-600/20' },
-  { name: 'Flip Pairs 3D', desc: 'Find the matching tiles', icon: LayoutGrid, color: 'from-emerald-500/30 to-teal-600/20' },
-  { name: 'Odd Tile', desc: 'Spot the tile that changed', icon: Search, color: 'from-amber-500/30 to-orange-600/20' },
-  { name: 'Echo Beats', desc: 'Remember the rhythm', icon: Music, color: 'from-sky-500/30 to-indigo-600/20' },
-  { name: 'Number Rush', desc: 'Tap numbers in order, fast', icon: Hash, color: 'from-rose-500/30 to-red-600/20' },
+const MORE_GAMES: Array<{ id: MiniGameId; name: string; desc: string; icon: typeof Hash; color: string }> = [
+  { id: 'mirror', name: 'Mirror Hop', desc: 'Repeat the path backwards', icon: FlipHorizontal, color: 'from-fuchsia-500/30 to-purple-600/20' },
+  { id: 'pairs', name: 'Flip Pairs 3D', desc: 'Find the matching tiles', icon: LayoutGrid, color: 'from-emerald-500/30 to-teal-600/20' },
+  { id: 'odd', name: 'Odd Tile', desc: 'Spot the tile that changed', icon: Search, color: 'from-amber-500/30 to-orange-600/20' },
+  { id: 'echo', name: 'Echo Beats', desc: 'Remember the rhythm', icon: Music, color: 'from-sky-500/30 to-indigo-600/20' },
+  { id: 'rush', name: 'Number Rush', desc: 'Tap numbers in order, fast', icon: Hash, color: 'from-rose-500/30 to-red-600/20' },
 ];
 
 export const HomeDashboard: React.FC<HomeDashboardProps> = ({
@@ -48,6 +49,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onPlay,
   onOpenCharacters,
   onOpenWorlds,
+  onOpenGame,
   onToggleMute,
 }) => {
   if (!open) return null;
@@ -165,20 +167,22 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <div>
           <h2 className="font-display text-lg font-semibold mb-2">More games</h2>
           <div className="grid grid-cols-2 gap-3">
-            {UPCOMING.map((g) => {
+            {MORE_GAMES.map((g) => {
               const Icon = g.icon;
               return (
-                <div
-                  key={g.name}
-                  className={`relative rounded-2xl border border-white/10 bg-gradient-to-br ${g.color} p-3 opacity-90`}
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => onOpenGame(g.id)}
+                  className={`relative text-left rounded-2xl border border-white/10 bg-gradient-to-br ${g.color} p-3 active:scale-[0.97] transition-transform`}
                 >
                   <Icon className="w-6 h-6 text-white/90" />
                   <p className="mt-2 font-semibold text-sm">{g.name}</p>
                   <p className="text-[11px] text-slate-300/80 leading-snug">{g.desc}</p>
-                  <span className="absolute top-2 right-2 flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-black/40 text-slate-200">
-                    <Lock className="w-3 h-3" /> Soon
+                  <span className="absolute top-2 right-2 flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-black/40 text-slate-100">
+                    <Play className="w-3 h-3" /> Play
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -188,7 +192,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           <a href={`${base}privacy.html`} target="_blank" rel="noopener" className="underline">
             Privacy Policy
           </a>
-          {'  ·  '}Version 1.1
+          {'  ·  '}Version 1.2
         </p>
       </div>
     </div>

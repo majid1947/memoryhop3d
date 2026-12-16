@@ -4,6 +4,8 @@
     <string name="title_activity_main">Memory Hop 3D</string>
     <string name="package_name">com.majid.memoryhop3d</string>
     <string name="custom_url_scheme">com.majid.memoryhop3d</string>
+    <!-- Start.io App ID -->
+    <string name="startio_app_id">211135925</string>
     <!-- AdMob App ID (asli) -->
     <string name="admob_app_id">ca-app-pub-1859987896448977~2107756063</string>
 </resources>

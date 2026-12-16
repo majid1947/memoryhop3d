@@ -685,7 +685,7 @@ function buildAirport(low: boolean): Scenery {
 // =====================================================================
 const duneH = (x: number, z: number): number => {
   const r = Math.hypot(x, z);
-  const k = THREE.MathUtils.smoothstep(r, 12, 40);
+  const k = THREE.MathUtils.smoothstep(r, 8, 34);
   return (
     k * (Math.sin(x * 0.085 + 1.3) * Math.cos(z * 0.07) * 3.0 + Math.sin(x * 0.16 + z * 0.12) * 1.0 + Math.sin(z * 0.045 - 0.6) * 2.2 + 2.0) -
     5.2
@@ -759,7 +759,7 @@ function buildDesert(low: boolean): Scenery {
 
   // Ahram
   const pyMat = std(0xd8a64a, { flatShading: true, roughness: 1 });
-  for (const [x, z, r, h] of [[34, -40, 9, 8], [47, -33, 6.5, 5.8], [24, -53, 5, 4.4]] as const) {
+  for (const [x, z, r, h] of [[24, -30, 11, 10], [40, -24, 7.5, 6.6], [-8, -44, 8, 7.5]] as const) {
     const py = mesh(group, new THREE.ConeGeometry(r, h, 4, 1), pyMat, x, duneH(x, z) + h / 2 - 0.8, z);
     py.rotation.y = Math.PI / 4;
   }
@@ -822,7 +822,7 @@ function buildDesert(low: boolean): Scenery {
   // Oonton ka qafila
   const camels = Array.from({ length: low ? 2 : 3 }, (_, i) => {
     const c = makeCamel();
-    c.g.scale.setScalar(1.3);
+    c.g.scale.setScalar(1.7);
     group.add(c.g);
     return { ...c, a0: i * 0.13 };
   });
@@ -870,8 +870,8 @@ function buildDesert(low: boolean): Scenery {
 
       for (const c of camels) {
         const a = t * 0.045 + c.a0;
-        const x = Math.cos(a) * 27;
-        const z = Math.sin(a) * 27;
+        const x = Math.cos(a) * 19;
+        const z = Math.sin(a) * 19;
         c.g.position.set(x, duneH(x, z) + 0.05 + Math.abs(Math.sin(t * 3.2 + c.a0)) * 0.05, z);
         c.g.rotation.y = headingFromVelocity(-Math.sin(a), Math.cos(a));
         const ph = t * 3.2 + c.a0 * 10;

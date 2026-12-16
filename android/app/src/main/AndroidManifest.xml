@@ -24,6 +24,12 @@
 
         </activity>
 
+        <!-- Start.io App ID -->
+        <meta-data
+            android:name="com.startapp.sdk.APPLICATION_ID"
+            android:value="@string/startio_app_id" />
+
+        <!-- AdMob (abhi off hai, Play Store upload par wapas on karna; AdMob plugin ko ye chahiye) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="@string/admob_app_id" />

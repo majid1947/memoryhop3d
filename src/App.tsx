@@ -15,6 +15,8 @@ import { HomeDashboard } from './components/HomeDashboard';
 import { CHARACTERS } from './game/characters';
 import { adDebug } from './ads/adDebug';
 import { WORLD_THEMES } from './game/worldThemes';
+import { MiniGameHost } from './minigames/MiniGameHost';
+import { MiniGameId } from './minigames/types';
 
 const INITIAL_GAME_SNAPSHOT: GameSnapshot = {
   phase: 'idle',
@@ -62,6 +64,7 @@ export default function App() {
   const [wallet, setWallet] = useState<WalletState>(() => walletStore.getState());
   const [shopOpen, setShopOpen] = useState(false);
   const [themesOpen, setThemesOpen] = useState(false);
+  const [miniGame, setMiniGame] = useState<MiniGameId | null>(null);
 
   useEffect(() => walletStore.subscribe(setWallet), []);
 
@@ -263,8 +266,11 @@ export default function App() {
         }}
         onOpenCharacters={() => setShopOpen(true)}
         onOpenWorlds={() => setThemesOpen(true)}
+        onOpenGame={setMiniGame}
         onToggleMute={handleToggleMute}
       />
+
+      <MiniGameHost gameId={miniGame} coins={wallet.coins} onClose={() => setMiniGame(null)} />
 
       <AdDebugPanel open={adPanelOpen} onClose={() => setAdPanelOpen(false)} />
       {adToast && (

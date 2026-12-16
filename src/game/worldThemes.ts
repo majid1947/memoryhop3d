@@ -25,6 +25,7 @@ export interface WorldThemeDef {
   showRings: boolean;
   showPillars: boolean;
   swatch: [string, string, string]; // card preview colors
+  fogDensity?: number; // default 0.017; kam = door ki cheezein saaf dikhti hain
 }
 
 export const WORLD_THEMES: WorldThemeDef[] = [
@@ -87,6 +88,7 @@ export const WORLD_THEMES: WorldThemeDef[] = [
     showRings: false,
     showPillars: false,
     swatch: ['#04283f', '#0a6585', '#fb923c'],
+    fogDensity: 0.011,
   },
   {
     id: 'airport',
@@ -133,6 +135,7 @@ export const WORLD_THEMES: WorldThemeDef[] = [
     showRings: false,
     showPillars: false,
     swatch: ['#6ea5dc', '#f7cf94', '#d9a441'],
+    fogDensity: 0.0075,
   },
 ];
 

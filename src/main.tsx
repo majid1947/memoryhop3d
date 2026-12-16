@@ -1,8 +1,8 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
-import { initNativeAdMob } from './ads/nativeAdMob';
+import { initNativeAds } from './ads/initAds';
 
 createRoot(document.getElementById('root')!).render(<App />);
 
-void initNativeAdMob();
+void initNativeAds();

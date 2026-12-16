@@ -1345,6 +1345,7 @@ export class MemoryHopEngine {
       r.visible = world.showRings;
     });
     this.envPillarsMesh.visible = world.showPillars;
+    (this.scene.fog as THREE.FogExp2).density = world.fogDensity ?? 0.017;
     this.applyTheme(this.level, instant);
   }
 
@@ -2109,7 +2110,8 @@ export class MemoryHopEngine {
 
   public cycleCameraPreset(): 'default' | 'top' | 'low' {
     const order: Array<'default' | 'top' | 'low'> = ['default', 'top', 'low'];
-    const next = order[(order.indexOf(this.camPreset) + 1) % order.length];
+    const cur = order.indexOf(this.camPreset as 'default' | 'top' | 'low');
+    const next = order[(cur + 1) % order.length];
     this.setCameraPreset(next);
     return next;
   }
